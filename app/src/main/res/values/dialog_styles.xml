@@ -1,0 +1,13 @@
+<resources>
+    <style name="NoteDialogLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#726D50</item>
+        <item name="android:colorBackground">#FDFBF6</item>
+    </style>
+    <style name="NoteDialogDark" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#D3CA98</item>
+        <item name="android:colorBackground">#242119</item>
+    </style>
+    <style name="NoteDialogOled" parent="NoteDialogDark">
+        <item name="android:colorBackground">#090909</item>
+    </style>
+</resources>
