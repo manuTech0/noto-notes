@@ -186,6 +186,17 @@ public final class NoteBufferTest {
     }
 
     @Test
+    public void previewOnlySubstitutesVariableReferencesInsideBraces() {
+        String source = "price = 2000\nprice\nprice: {{ price }} / price / {{ price * 2 }} price";
+        NoteBuffer buffer = textBuffer(source);
+        buffer.renderFrom(0);
+
+        assertEquals("price", buffer.preview(1).toString());
+        assertEquals("price: 2.000 / price / 4.000 price", buffer.preview(2).toString());
+        assertEquals(source, buffer.source());
+    }
+
+    @Test
     public void showsMathErrorsInTheLinePreview() {
         NoteBuffer buffer = textBuffer("{{ 10 / 0 }}\nnext");
         buffer.renderFrom(0);

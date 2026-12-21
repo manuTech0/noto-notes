@@ -84,6 +84,7 @@ public final class TemplateEngine {
     private static final Pattern ASSIGNMENT = Pattern.compile("^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.+?)\\s*$");
     private static final Pattern VARIABLE = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\b");
     private static final Pattern DATE_ASSIGNMENT = Pattern.compile("^\\s*date\\(([^)]*)\\)\\s*=\\s*([\\\"'])(.*?)\\2\\s*$");
+    private static final Pattern INLINE_TEMPLATE = Pattern.compile("\\{\\{|\\bdate\\(\\)");
 
     public String render(String source) {
         Map<String, Object> values = new HashMap<>();
@@ -126,36 +127,21 @@ public final class TemplateEngine {
     }
 
     private void renderLine(String line, Map<String, Object> values, StringBuilder output) {
+        Matcher template = INLINE_TEMPLATE.matcher(line);
         int index = 0;
-        while (index < line.length()) {
-            int expression = line.indexOf("{{", index);
-            Matcher variable = VARIABLE.matcher(line);
-            boolean found = variable.find(index);
-            if (expression >= 0 && (!found || expression < variable.start())) {
-                output.append(line, index, expression);
-                int end = line.indexOf("}}", expression + 2);
+        while (template.find(index)) {
+            output.append(line, index, template.start());
+            index = template.end();
+            if (line.charAt(template.start()) == '{') {
+                int end = line.indexOf("}}", index);
                 if (end < 0) throw new TemplateException(ErrorCode.UNTERMINATED_EXPRESSION, 0);
-                output.append(format(new Parser(line.substring(expression + 2, end), values).parse()));
+                output.append(format(new Parser(line.substring(index, end), values).parse()));
                 index = end + 2;
-            } else if (found) {
-                output.append(line, index, variable.start());
-                if (variable.group(1).equals("date") && line.startsWith("date()", variable.start())) {
-                    output.append(java.time.LocalDate.now());
-                    index = variable.end() + 2;
-                    continue;
-                }
-                if (!values.containsKey(variable.group(1))) {
-                    output.append(line, variable.start(), variable.end());
-                    index = variable.end();
-                    continue;
-                }
-                output.append(format(values.get(variable.group(1))));
-                index = variable.end();
             } else {
-                output.append(line.substring(index));
-                break;
+                output.append(java.time.LocalDate.now());
             }
         }
+        output.append(line, index, line.length());
     }
 
     private static String format(Object value) {
