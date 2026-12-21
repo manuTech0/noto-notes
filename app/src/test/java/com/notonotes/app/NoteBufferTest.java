@@ -10,7 +10,8 @@ import static org.junit.Assert.assertTrue;
 
 public final class NoteBufferTest {
     private static NoteBuffer textBuffer(String source) {
-        return new NoteBuffer(source, true, false, text -> "MD(" + text + ")");
+        return new NoteBuffer(source, true, false, text -> "MD(" + text + ")",
+                error -> " (Error: " + error.getMessage() + ")");
     }
 
     @Test
@@ -125,7 +126,7 @@ public final class NoteBufferTest {
         NoteBuffer buffer = new NoteBuffer("one\ntwo\nthree", true, true, text -> {
             formats[0]++;
             return text.toUpperCase();
-        });
+        }, error -> " (Error: " + error.getMessage() + ")");
         buffer.renderFrom(0);
         assertEquals(3, formats[0]);
         assertEquals(3, buffer.formatCount());
@@ -149,7 +150,8 @@ public final class NoteBufferTest {
             if (i > 0) source.append('\n');
             source.append("line ").append(i);
         }
-        NoteBuffer buffer = new NoteBuffer(source.toString(), true, true, text -> "[" + text + "]");
+        NoteBuffer buffer = new NoteBuffer(source.toString(), true, true, text -> "[" + text + "]",
+                error -> " (Error: " + error.getMessage() + ")");
         buffer.renderFrom(0);
         assertEquals(100, buffer.evaluationCount());
         assertEquals(100, buffer.formatCount());
@@ -216,7 +218,7 @@ public final class NoteBufferTest {
         NoteBuffer markdown = new NoteBuffer("**a**\n*b*", true, true, text -> {
             calls[0]++;
             return "[" + text + "]";
-        });
+        }, error -> " (Error: " + error.getMessage() + ")");
         markdown.renderFrom(0);
         assertEquals(2, calls[0]);
         assertEquals("[**a**]", markdown.preview(0).toString());
@@ -224,7 +226,7 @@ public final class NoteBufferTest {
 
         NoteBuffer plain = new NoteBuffer("**a**", true, false, text -> {
             throw new AssertionError("formatter must not be called when disabled");
-        });
+        }, error -> " (Error: " + error.getMessage() + ")");
         plain.renderFrom(0);
         assertEquals("**a**", plain.preview(0).toString());
     }

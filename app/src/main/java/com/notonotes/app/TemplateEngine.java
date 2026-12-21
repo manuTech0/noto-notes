@@ -10,6 +10,77 @@ import java.util.regex.Pattern;
 
 /** Evaluates note calculations without executing scripts. */
 public final class TemplateEngine {
+    enum ErrorCode {
+        UNTERMINATED_EXPRESSION,
+        UNEXPECTED_INPUT,
+        EXPECTED_CLOSING_PARENTHESIS,
+        EXPECTED_EXPRESSION,
+        UNTERMINATED_STRING,
+        EXPECTED_VARIABLE,
+        DATE_NO_ARGUMENTS,
+        UNDEFINED_VARIABLE,
+        INVALID_EXPRESSION,
+        OPERATOR_NEEDS_NUMBERS,
+        DIVISION_BY_ZERO
+    }
+
+    static final class TemplateException extends IllegalArgumentException {
+        final ErrorCode code;
+        final Object[] args;
+        final int line;
+
+        TemplateException(ErrorCode code, int line, Object... args) {
+            super(defaultMessage(code, line, args));
+            this.code = code;
+            this.line = line;
+            this.args = args;
+        }
+
+        TemplateException withLine(int line) {
+            return new TemplateException(code, line, args);
+        }
+
+        private static String defaultMessage(ErrorCode code, int line, Object[] args) {
+            String message;
+            switch (code) {
+                case UNTERMINATED_EXPRESSION:
+                    message = "Unterminated expression";
+                    break;
+                case UNEXPECTED_INPUT:
+                    message = "Unexpected input at column " + args[0];
+                    break;
+                case EXPECTED_CLOSING_PARENTHESIS:
+                    message = "Expected closing parenthesis";
+                    break;
+                case EXPECTED_EXPRESSION:
+                    message = "Expected expression";
+                    break;
+                case UNTERMINATED_STRING:
+                    message = "Unterminated string";
+                    break;
+                case EXPECTED_VARIABLE:
+                    message = "Expected variable";
+                    break;
+                case DATE_NO_ARGUMENTS:
+                    message = "date() expects no arguments";
+                    break;
+                case UNDEFINED_VARIABLE:
+                    message = "Undefined variable: " + args[0];
+                    break;
+                case INVALID_EXPRESSION:
+                    message = "Invalid expression: " + args[0];
+                    break;
+                case OPERATOR_NEEDS_NUMBERS:
+                    message = "Operator needs numbers";
+                    break;
+                default:
+                    message = "Division by zero";
+                    break;
+            }
+            return line > 0 ? "Line " + line + ": " + message : message;
+        }
+    }
+
     private static final Pattern ASSIGNMENT = Pattern.compile("^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.+?)\\s*$");
     private static final Pattern VARIABLE = Pattern.compile("\\b([A-Za-z_][A-Za-z0-9_]*)\\b");
     private static final Pattern DATE_ASSIGNMENT = Pattern.compile("^\\s*date\\(([^)]*)\\)\\s*=\\s*([\\\"'])(.*?)\\2\\s*$");
@@ -22,8 +93,8 @@ public final class TemplateEngine {
             if (line > 0) output.append('\n');
             try {
                 output.append(evaluateLine(lines[line], values));
-            } catch (IllegalArgumentException error) {
-                throw new IllegalArgumentException("Line " + (line + 1) + ": " + error.getMessage(), error);
+            } catch (TemplateException error) {
+                throw error.withLine(line + 1);
             }
         }
         return output.toString();
@@ -63,7 +134,7 @@ public final class TemplateEngine {
             if (expression >= 0 && (!found || expression < variable.start())) {
                 output.append(line, index, expression);
                 int end = line.indexOf("}}", expression + 2);
-                if (end < 0) throw new IllegalArgumentException("Unterminated expression");
+                if (end < 0) throw new TemplateException(ErrorCode.UNTERMINATED_EXPRESSION, 0);
                 output.append(format(new Parser(line.substring(expression + 2, end), values).parse()));
                 index = end + 2;
             } else if (found) {
@@ -103,7 +174,9 @@ public final class TemplateEngine {
         Object parse() {
             Object result = additive();
             whitespace();
-            if (position != source.length()) throw new IllegalArgumentException("Unexpected input at column " + (position + 1));
+            if (position != source.length()) {
+                throw new TemplateException(ErrorCode.UNEXPECTED_INPUT, 0, position + 1);
+            }
             return result;
         }
         Object additive() {
@@ -128,11 +201,15 @@ public final class TemplateEngine {
             if (take('-')) return -number(unary());
             if (take('(')) {
                 Object result = additive();
-                if (!take(')')) throw new IllegalArgumentException("Expected closing parenthesis");
+                if (!take(')')) {
+                    throw new TemplateException(ErrorCode.EXPECTED_CLOSING_PARENTHESIS, 0);
+                }
                 return result;
             }
             whitespace();
-            if (position >= source.length()) throw new IllegalArgumentException("Expected expression");
+            if (position >= source.length()) {
+                throw new TemplateException(ErrorCode.EXPECTED_EXPRESSION, 0);
+            }
             char start = source.charAt(position);
             if (start == '"' || start == '\'') {
                 position++;
@@ -142,29 +219,39 @@ public final class TemplateEngine {
                     if (c == '\\' && position < source.length()) c = source.charAt(position++);
                     text.append(c);
                 }
-                if (position == source.length()) throw new IllegalArgumentException("Unterminated string");
+                if (position == source.length()) {
+                    throw new TemplateException(ErrorCode.UNTERMINATED_STRING, 0);
+                }
                 position++;
                 return text.toString();
             }
             if (Character.isLetter(start) || start == '_') {
                 Matcher match = VARIABLE.matcher(source);
-                if (!match.find(position) || match.start() != position) throw new IllegalArgumentException("Expected variable");
+                if (!match.find(position) || match.start() != position) {
+                    throw new TemplateException(ErrorCode.EXPECTED_VARIABLE, 0);
+                }
                 position = match.end();
                 if (match.group(1).equals("date") && take('(')) {
-                    if (!take(')')) throw new IllegalArgumentException("date() expects no arguments");
+                    if (!take(')')) {
+                        throw new TemplateException(ErrorCode.DATE_NO_ARGUMENTS, 0);
+                    }
                     return java.time.LocalDate.now().toString();
                 }
                 if (match.group(1).equals("true")) return true;
                 if (match.group(1).equals("false")) return false;
                 if (match.group(1).equals("null")) return null;
-                if (!values.containsKey(match.group(1))) throw new IllegalArgumentException("Undefined variable: " + match.group(1));
+                if (!values.containsKey(match.group(1))) {
+                    throw new TemplateException(ErrorCode.UNDEFINED_VARIABLE, 0, match.group(1));
+                }
                 return values.get(match.group(1));
             }
             int begin = position;
             while (position < source.length() && (Character.isLetterOrDigit(source.charAt(position)) || source.charAt(position) == '.')) position++;
             String token = source.substring(begin, position);
             try { return Double.parseDouble(token); }
-            catch (NumberFormatException e) { throw new IllegalArgumentException("Invalid expression: " + token); }
+            catch (NumberFormatException e) {
+                throw new TemplateException(ErrorCode.INVALID_EXPRESSION, 0, token);
+            }
         }
         private static String formatDate(String date) { return date; }
         boolean take(char c) {
@@ -174,13 +261,17 @@ public final class TemplateEngine {
         }
         void whitespace() { while (position < source.length() && Character.isWhitespace(source.charAt(position))) position++; }
         double number(Object value) {
-            if (!(value instanceof Number)) throw new IllegalArgumentException("Operator needs numbers");
+            if (!(value instanceof Number)) {
+                throw new TemplateException(ErrorCode.OPERATOR_NEEDS_NUMBERS, 0);
+            }
             return ((Number) value).doubleValue();
         }
         Object apply(char operator, Object left, Object right) {
             if (operator == '+' && left instanceof String && right instanceof String) return (String) left + right;
             double a = number(left), b = number(right);
-            if ((operator == '/' || operator == '%') && b == 0) throw new IllegalArgumentException("Division by zero");
+            if ((operator == '/' || operator == '%') && b == 0) {
+                throw new TemplateException(ErrorCode.DIVISION_BY_ZERO, 0);
+            }
             switch (operator) {
                 case '+': return a + b;
                 case '-': return a - b;

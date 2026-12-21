@@ -17,9 +17,12 @@ final class ReminderScheduler {
     static final String ALARM_CHANNEL = "date_alarms";
 
     static void ensureChannels(Context context) {
-        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Date notifications", NotificationManager.IMPORTANCE_DEFAULT));
-        NotificationChannel alarm = new NotificationChannel(ALARM_CHANNEL, "Date alarms", NotificationManager.IMPORTANCE_HIGH);
+        Context localized = AppLocale.wrap(context);
+        NotificationManager manager = (NotificationManager) localized.getSystemService(Context.NOTIFICATION_SERVICE);
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,
+                localized.getString(R.string.channel_notifications), NotificationManager.IMPORTANCE_DEFAULT));
+        NotificationChannel alarm = new NotificationChannel(ALARM_CHANNEL,
+                localized.getString(R.string.channel_alarms), NotificationManager.IMPORTANCE_HIGH);
         alarm.setSound(android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI,
                 new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM)
                         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
@@ -50,8 +53,9 @@ final class ReminderScheduler {
     }
 
     static void deliver(Context context, SQLiteDatabase db) {
-        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         ensureChannels(context);
+        Context localized = AppLocale.wrap(context);
+        NotificationManager manager = (NotificationManager) localized.getSystemService(Context.NOTIFICATION_SERVICE);
         long now = System.currentTimeMillis();
         try (Cursor c = db.rawQuery("SELECT s.id, s.description, n.title, s.reminder_type FROM scheduler_entries s JOIN notes n ON n.id=s.note_id WHERE s.enabled=1 AND s.triggered=0 AND s.scheduled_at<=? AND n.is_trashed=0", new String[]{Long.toString(now)})) {
             while (c.moveToNext()) {
@@ -59,9 +63,9 @@ final class ReminderScheduler {
                 String description = c.getString(1);
                 Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 PendingIntent content = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                Notification notification = new Notification.Builder(context, "alarm".equals(c.getString(3)) ? ALARM_CHANNEL : CHANNEL)
+                Notification notification = new Notification.Builder(localized, "alarm".equals(c.getString(3)) ? ALARM_CHANNEL : CHANNEL)
                         .setSmallIcon(R.drawable.ic_calendar_month)
-                        .setContentTitle(c.getString(2).isEmpty() ? "Reminder" : c.getString(2))
+                        .setContentTitle(c.getString(2).isEmpty() ? localized.getString(R.string.reminder) : c.getString(2))
                         .setContentText(description).setStyle(new Notification.BigTextStyle().bigText(description))
                         .setAutoCancel(true).setContentIntent(content).build();
                 if (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {

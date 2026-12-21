@@ -10,9 +10,9 @@ final class NoteNames {
         return title.trim().toLowerCase(Locale.ROOT);
     }
 
-    static String unique(String title, Set<String> used) {
+    static String unique(String title, Set<String> used, String fallback) {
         String name = title.trim();
-        if (name.isEmpty()) name = "Tanpa judul";
+        if (name.isEmpty()) name = fallback;
         if (used.add(key(name))) return name;
         String base = name.replaceFirst(" [1-9][0-9]*$", "");
         for (int number = 2; ; number++) {

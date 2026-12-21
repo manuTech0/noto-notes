@@ -63,6 +63,12 @@ public final class MainActivity extends Activity {
     private boolean exactPermissionDialogShowing;
     private boolean inOnboarding;
     private int tutorialStep;
+    private boolean animateListIn = true;
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(AppLocale.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -112,11 +118,11 @@ public final class MainActivity extends Activity {
         inHome = true;
         LinearLayout root = screen();
         LinearLayout bar = row();
-        ImageButton newNote = iconButton(R.drawable.ic_add, "New note");
-        newNote.setOnClickListener(view -> showEditor(Note.create("New Note", "")));
+        ImageButton newNote = iconButton(R.drawable.ic_add, getString(R.string.new_note));
+        newNote.setOnClickListener(view -> showEditor(Note.create(getString(R.string.new_note_title), "")));
         root.addView(bar);
         search = new EditText(this);
-        search.setHint("Search notes");
+        search.setHint(R.string.search_notes);
         search.setSingleLine(true);
         search.setBackground(shape(TRACK, 14));
         search.setPadding(dp(16), 0, dp(12), 0);
@@ -125,10 +131,10 @@ public final class MainActivity extends Activity {
         search.setCompoundDrawablePadding(dp(8));
         bar.addView(search, new LinearLayout.LayoutParams(0, dp(48), 1));
         bar.addView(newNote, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        ImageButton menuButton = iconButton(R.drawable.ic_menu, "Menu");
+        ImageButton menuButton = iconButton(R.drawable.ic_menu, getString(R.string.menu));
         menuButton.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, menuButton);
-            menu.getMenu().add("Settings").setOnMenuItemClickListener(item -> {
+            menu.getMenu().add(getString(R.string.settings)).setOnMenuItemClickListener(item -> {
                 showSettings();
                 return true;
             });
@@ -146,10 +152,10 @@ public final class MainActivity extends Activity {
         scroll.setFillViewport(true);
         trashActions = row();
         trashActions.setPadding(dp(12), dp(4), dp(12), dp(4));
-        wipeSelectedButton = button("Wipe selected");
+        wipeSelectedButton = button(getString(R.string.wipe_selected));
         danger(wipeSelectedButton);
         wipeSelectedButton.setOnClickListener(v -> confirmWipeSelected());
-        Button wipeAllButton = button("Wipe all");
+        Button wipeAllButton = button(getString(R.string.wipe_all));
         danger(wipeAllButton);
         wipeAllButton.setOnClickListener(v -> confirmWipeAll());
         trashActions.addView(wipeSelectedButton, new LinearLayout.LayoutParams(0, dp(48), 1));
@@ -174,7 +180,12 @@ public final class MainActivity extends Activity {
             }
             public void afterTextChanged(Editable e) { }
         });
+        animateListIn = true;
         loadNotes("");
+    }
+
+    private void reloadNotes() {
+        if (inHome && !isDestroyed() && search != null) loadNotes(search.getText().toString());
     }
 
     private void loadNotes(String query) {
@@ -199,7 +210,8 @@ public final class MainActivity extends Activity {
             for (Note note : notes) {
                 if (request != listRequest) return;
                 android.text.SpannableStringBuilder excerpt = new android.text.SpannableStringBuilder();
-                for (CharSequence line : NoteBuffer.previewExcerpt(note.body, math, formatter)) {
+                for (CharSequence line : NoteBuffer.previewExcerpt(note.body, math, formatter,
+                        this::formatNoteError)) {
                     if (excerpt.length() > 0) excerpt.append('\n');
                     excerpt.append(line);
                 }
@@ -207,31 +219,41 @@ public final class MainActivity extends Activity {
             }
             runOnUiThread(() -> {
                 if (request != listRequest || !inHome || isDestroyed()) return;
+                boolean animate = animateListIn;
+                animateListIn = false;
+                content.animate().cancel();
+                content.setAlpha(1f);
+                content.setTranslationX(0f);
                 content.removeAllViews();
                 content.setGravity(notes.isEmpty() ? Gravity.CENTER : Gravity.TOP);
                 if (notes.isEmpty()) {
                     boolean searching = !query.trim().isEmpty();
-                    String empty = archiveFolder ? "Archive is empty" : trashFolder ? "Trash is empty" : "No notes yet";
-                    TextView message = label(searching ? "Nothing matches that" : empty, 21);
+                    int empty = archiveFolder ? R.string.archive_empty
+                            : trashFolder ? R.string.trash_empty : R.string.notes_empty;
+                    TextView message = label(getString(searching ? R.string.search_empty : empty), 21);
                     message.setGravity(Gravity.CENTER);
                     content.addView(message);
+                    if (animate) animateRowIn(message, 0);
                     if (!searching && !archived && !trashed) {
-                        TextView hint = label("Notes you write here stay on this device.", 15);
+                        TextView hint = label(getString(R.string.notes_local_hint), 15);
                         hint.setGravity(Gravity.CENTER);
                         content.addView(hint);
+                        if (animate) animateRowIn(hint, 1);
                     }
                 }
-                for (int i = 0; i < notes.size(); i++) addNoteRow(notes.get(i), previews.get(i));
+                for (int i = 0; i < notes.size(); i++) {
+                    addNoteRow(notes.get(i), previews.get(i), animate ? i : -1);
+                }
             });
         });
     }
 
-    private void addNoteRow(Note note, CharSequence preview) {
+    private void addNoteRow(Note note, CharSequence preview, int animateIndex) {
         LinearLayout item = row();
         item.setPadding(dp(16), dp(12), dp(16), dp(12));
         item.setBackground(touch(PAPER, 14));
         LinearLayout text = column();
-        text.addView(label(note.title.isEmpty() ? "Tanpa judul" : note.title, 18));
+        text.addView(label(note.title.isEmpty() ? getString(R.string.untitled) : note.title, 18));
         if (preview.length() > 0) {
             TextView description = label("", 14);
             description.setMaxLines(2);
@@ -253,7 +275,8 @@ public final class MainActivity extends Activity {
             select.setButtonTintList(new ColorStateList(new int[][]{
                     {android.R.attr.state_checked}, {}}, new int[]{OLIVE, 0xff777267}));
             select.setChecked(selectedTrashIds.contains(note.id));
-            select.setContentDescription("Select " + (note.title.isEmpty() ? "note" : note.title));
+            String noteTitle = note.title.isEmpty() ? getString(R.string.note) : note.title;
+            select.setContentDescription(getString(R.string.select_note, noteTitle));
             select.setPadding(0, 0, 0, 0);
             select.setOnCheckedChangeListener((button, checked) -> {
                 if (checked) selectedTrashIds.add(note.id);
@@ -261,16 +284,30 @@ public final class MainActivity extends Activity {
                 updateTrashActions();
             });
             item.addView(select, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            Button restore = button(getString(R.string.restore));
+            restore.setTextColor(OLIVE);
+            restore.setBackground(touch(TRACK, 10));
+            restore.setMinWidth(0);
+            restore.setMinimumWidth(0);
+            restore.setPadding(dp(10), 0, dp(10), 0);
+            restore.setOnClickListener(v -> {
+                v.setEnabled(false);
+                restoreFromTrash(note, item);
+            });
+            LinearLayout.LayoutParams restoreParams = new LinearLayout.LayoutParams(-2, dp(48));
+            restoreParams.leftMargin = dp(8);
+            item.addView(restore, restoreParams);
             content.addView(item, spaced());
+            if (animateIndex >= 0) animateRowIn(item, animateIndex);
             return;
         }
 
         FrameLayout card = new FrameLayout(this);
         card.setClipChildren(false);
         boolean restoring = note.archived;
-        TextView archiveAction = swipeAction(restoring ? "Unarchive" : "Archive",
+        TextView archiveAction = swipeAction(restoring ? getString(R.string.unarchive) : getString(R.string.archive),
                 restoring ? R.drawable.ic_unarchive : R.drawable.ic_archive, OLIVE, CANVAS, Gravity.START);
-        TextView trashAction = swipeAction("Move to trash", R.drawable.ic_delete,
+        TextView trashAction = swipeAction(getString(R.string.move_to_trash), R.drawable.ic_delete,
                 DANGER, 0xffffffff, Gravity.END);
         card.addView(archiveAction, new FrameLayout.LayoutParams(-1, -1));
         card.addView(trashAction, new FrameLayout.LayoutParams(-1, -1));
@@ -286,6 +323,16 @@ public final class MainActivity extends Activity {
                 switch (event.getActionMasked()) {
                     case android.view.MotionEvent.ACTION_DOWN:
                         v.animate().cancel();
+                        v.setTranslationX(0f);
+                        v.setTranslationY(0f);
+                        v.setTranslationZ(0f);
+                        v.setScaleX(1f);
+                        v.setScaleY(1f);
+                        v.setAlpha(1f);
+                        archiveAction.setVisibility(View.INVISIBLE);
+                        trashAction.setVisibility(View.INVISIBLE);
+                        archiveAction.setAlpha(0f);
+                        trashAction.setAlpha(0f);
                         origin = event.getRawX();
                         originY = event.getRawY();
                         dragging = false;
@@ -300,37 +347,118 @@ public final class MainActivity extends Activity {
                             v.setTranslationX(distance);
                             v.setTranslationY(-dp(4) * lift);
                             v.setTranslationZ(dp(8) * lift);
-                            archiveAction.setVisibility(distance > 0 ? View.VISIBLE : View.INVISIBLE);
-                            trashAction.setVisibility(distance < 0 ? View.VISIBLE : View.INVISIBLE);
+                            v.setScaleX(1f + 0.015f * lift);
+                            v.setScaleY(1f + 0.015f * lift);
+                            float reveal = Math.min(1f, Math.abs(distance) / dp(56));
+                            boolean archiveSide = distance > 0;
+                            archiveAction.setVisibility(archiveSide ? View.VISIBLE : View.INVISIBLE);
+                            trashAction.setVisibility(archiveSide ? View.INVISIBLE : View.VISIBLE);
+                            if (archiveSide) archiveAction.setAlpha(reveal);
+                            else trashAction.setAlpha(reveal);
                         }
                         return true;
                     case android.view.MotionEvent.ACTION_UP:
-                        if (!dragging) v.performClick();
-                        else if (Math.abs(offset) >= v.getWidth() * .65f) {
-                            if (offset > 0) {
-                                io.execute(() -> repository.archive(note.id, !restoring));
-                                loadNotes(search.getText().toString());
-                            } else dialogBuilder()
-                                    .setMessage("Move note to trash?").setNegativeButton("Cancel", null)
-                                    .setPositiveButton("Move", (dialog, which) -> {
-                                        io.execute(() -> repository.moveToTrash(note.id));
-                                        loadNotes(search.getText().toString());
-                                    }).show();
+                        if (!dragging) {
+                            v.performClick();
+                            return true;
                         }
-                        // Keep the action visible until the card settles.
+                        if (Math.abs(offset) >= Math.max(1, v.getWidth()) * .25f) {
+                            if (offset > 0) {
+                                animateSwipeOut(v, archiveAction, trashAction, 1f, () -> {
+                                    io.execute(() -> repository.archive(note.id, !restoring));
+                                    reloadNotes();
+                                });
+                            } else {
+                                settleSwipe(v, archiveAction, trashAction);
+                                dialogBuilder()
+                                        .setMessage(R.string.move_note_to_trash_title)
+                                        .setNegativeButton(R.string.cancel, null)
+                                        .setPositiveButton(R.string.move, (dialog, which) ->
+                                                animateSwipeOut(v, archiveAction, trashAction, -1f, () -> {
+                                                    io.execute(() -> repository.moveToTrash(note.id));
+                                                    reloadNotes();
+                                                })).show();
+                            }
+                        } else {
+                            settleSwipe(v, archiveAction, trashAction);
+                        }
+                        return true;
                     case android.view.MotionEvent.ACTION_CANCEL:
-                        v.getParent().requestDisallowInterceptTouchEvent(false);
-                        v.animate().translationX(0).translationY(0).translationZ(0).setDuration(160)
-                                .withEndAction(() -> {
-                                    archiveAction.setVisibility(View.INVISIBLE);
-                                    trashAction.setVisibility(View.INVISIBLE);
-                                }).start();
+                        settleSwipe(v, archiveAction, trashAction);
                         return true;
                     default: return false;
                 }
             }
         });
         content.addView(card, spaced());
+        if (animateIndex >= 0) animateRowIn(card, animateIndex);
+    }
+
+    private void restoreFromTrash(Note note, View row) {
+        selectedTrashIds.remove(note.id);
+        updateTrashActions();
+        animateItemOut(row, 1f, () -> {
+            io.execute(() -> repository.restore(note.id));
+            reloadNotes();
+        });
+    }
+
+    private void animateRowIn(View view, int index) {
+        view.setAlpha(0f);
+        view.setTranslationY(dp(12));
+        view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(Math.min(index, 4) * 12L)
+                .setDuration(130)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .start();
+    }
+
+    private void animateItemOut(View item, float direction, Runnable endAction) {
+        item.animate().cancel();
+        if (item.getParent() != null) item.getParent().requestDisallowInterceptTouchEvent(false);
+        float target = direction * (Math.max(1, item.getWidth()) + dp(32));
+        item.animate()
+                .translationX(target)
+                .translationY(-dp(4))
+                .translationZ(dp(8))
+                .alpha(0f)
+                .scaleX(0.98f)
+                .scaleY(0.98f)
+                .setDuration(110)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(endAction)
+                .start();
+    }
+
+    private void animateSwipeOut(View item, TextView archiveAction, TextView trashAction,
+                                 float direction, Runnable endAction) {
+        animateItemOut(item, direction, () -> {
+            archiveAction.setVisibility(View.INVISIBLE);
+            trashAction.setVisibility(View.INVISIBLE);
+            endAction.run();
+        });
+    }
+
+    private void settleSwipe(View item, TextView archiveAction, TextView trashAction) {
+        if (item.getParent() != null) item.getParent().requestDisallowInterceptTouchEvent(false);
+        item.animate().cancel();
+        item.animate()
+                .translationX(0f)
+                .translationY(0f)
+                .translationZ(0f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .alpha(1f)
+                .setDuration(100)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .withEndAction(() -> {
+                    archiveAction.setVisibility(View.INVISIBLE);
+                    trashAction.setVisibility(View.INVISIBLE);
+                    archiveAction.setAlpha(0f);
+                    trashAction.setAlpha(0f);
+                }).start();
     }
 
     private TextView swipeAction(String title, int icon, int background, int foreground, int side) {
@@ -359,16 +487,16 @@ public final class MainActivity extends Activity {
         bar.setBackground(headerBackground);
         bar.setElevation(dp(2));
         inHome = false;
-        ImageButton back = iconButton(R.drawable.ic_arrow_back, "Back");
+        ImageButton back = iconButton(R.drawable.ic_arrow_back, getString(R.string.back));
         back.setOnClickListener(v -> onBackPressed());
         bar.addView(back);
         EditText title = new EditText(this);
         title.setSingleLine(true);
         title.setTextSize(20);
-        title.setHint("New Note");
+        title.setHint(R.string.new_note_title);
         title.setText(original.title);
         bar.addView(title, weight());
-        ImageButton save = iconButton(R.drawable.ic_save, "Save changes");
+        ImageButton save = iconButton(R.drawable.ic_save, getString(R.string.save_changes));
         LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(-1, -2);
         headerParams.bottomMargin = dp(16);
         page.addView(bar, headerParams);
@@ -398,7 +526,7 @@ public final class MainActivity extends Activity {
                     repository.addStroke(original.id, stroke);
                 } catch (android.database.sqlite.SQLiteException error) {
                     android.util.Log.e("NotoNotes", "Cannot save stroke", error);
-                    runOnUiThread(() -> showTransferMessage("Could not save the drawing."));
+                    runOnUiThread(() -> showTransferMessage(getString(R.string.error_save_drawing)));
                 }
             });
         });
@@ -410,22 +538,30 @@ public final class MainActivity extends Activity {
             });
         });
         installPencil(page, strip, toolbar, document, pad);
-        document.addStyleChoice(toolbar, "Text size", new String[]{"Small", "Normal", "Large", "Extra large"}, new int[]{14, 17, 21, 26});
-        document.addStyleChoice(toolbar, "Text color", new String[]{"Ink", "Olive", "Blue", "Red"}, new int[]{INK, OLIVE, 0xff204d90, 0xff902d30});
-        addFormatAction(toolbar, document, R.drawable.ic_title, "Heading", "# ", "");
-        addFormatAction(toolbar, document, R.drawable.ic_format_bold, "Bold", "**", "**");
-        addFormatAction(toolbar, document, R.drawable.ic_format_italic, "Italic", "*", "*");
-        addFormatAction(toolbar, document, R.drawable.ic_format_quote, "Quote", "> ", "");
-        addFormatAction(toolbar, document, R.drawable.ic_format_list_bulleted, "Bullet list", "- ", "");
-        addFormatAction(toolbar, document, R.drawable.ic_format_list_numbered, "Numbered list", "1. ", "");
-        addFormatAction(toolbar, document, R.drawable.ic_check_box, "Task list", "- [ ] ", "");
-        addFormatAction(toolbar, document, R.drawable.ic_code, "Code", "`", "`");
-        addFormatAction(toolbar, document, R.drawable.ic_link, "Link", "[", "](url)");
-        addFormatAction(toolbar, document, R.drawable.ic_function, "Variable", "name = ", "");
-        addFormatAction(toolbar, document, R.drawable.ic_calculate, "Calculation", "{{ ", " }}");
-        addFormatAction(toolbar, document, R.drawable.ic_calendar_month, "Date",
-                "date(" + DATE_INSIDE_PAD, ")" + DATE_OUTSIDE_GAP + "= \"Description\"");
-        ImageButton more = iconButton(R.drawable.ic_more_vert, "Note options");
+        document.addStyleChoice(toolbar, true, getString(R.string.text_size),
+                new String[]{getString(R.string.size_small), getString(R.string.size_normal),
+                        getString(R.string.size_large), getString(R.string.size_extra_large)},
+                new int[]{14, 17, 21, 26});
+        document.addStyleChoice(toolbar, false, getString(R.string.text_color),
+                new String[]{getString(R.string.color_ink), getString(R.string.color_olive),
+                        getString(R.string.color_blue), getString(R.string.color_red)},
+                new int[]{INK, OLIVE, 0xff204d90, 0xff902d30});
+        addFormatAction(toolbar, document, R.drawable.ic_title, getString(R.string.format_heading), "# ", "");
+        addFormatAction(toolbar, document, R.drawable.ic_format_bold, getString(R.string.format_bold), "**", "**");
+        addFormatAction(toolbar, document, R.drawable.ic_format_italic, getString(R.string.format_italic), "*", "*");
+        addFormatAction(toolbar, document, R.drawable.ic_format_quote, getString(R.string.format_quote), "> ", "");
+        addFormatAction(toolbar, document, R.drawable.ic_format_list_bulleted, getString(R.string.format_bullet_list), "- ", "");
+        addFormatAction(toolbar, document, R.drawable.ic_format_list_numbered, getString(R.string.format_numbered_list), "1. ", "");
+        addFormatAction(toolbar, document, R.drawable.ic_check_box, getString(R.string.format_task_list), "- [ ] ", "");
+        addFormatAction(toolbar, document, R.drawable.ic_code, getString(R.string.format_code), "`", "`");
+        addFormatAction(toolbar, document, R.drawable.ic_link, getString(R.string.format_link), "[", "](url)");
+        addFormatAction(toolbar, document, R.drawable.ic_function, getString(R.string.format_variable),
+                getString(R.string.format_variable_prefix), "");
+        addFormatAction(toolbar, document, R.drawable.ic_calculate, getString(R.string.format_calculation), "{{ ", " }}");
+        addFormatAction(toolbar, document, R.drawable.ic_calendar_month, getString(R.string.format_date),
+                "date(" + DATE_INSIDE_PAD,
+                ")" + DATE_OUTSIDE_GAP + "= \"" + getString(R.string.description_placeholder) + "\"");
+        ImageButton more = iconButton(R.drawable.ic_more_vert, getString(R.string.note_options));
         LinearLayout actions = row();
         actions.setBackground(shape(TRACK, 14));
         save.setBackground(touch(TRACK, 14));
@@ -435,19 +571,19 @@ public final class MainActivity extends Activity {
         bar.addView(actions);
         more.setOnClickListener(v -> {
             PopupMenu options = new PopupMenu(this, more);
-            options.getMenu().add("Date reminders").setOnMenuItemClickListener(action -> {
+            options.getMenu().add(getString(R.string.date_reminders)).setOnMenuItemClickListener(action -> {
                 if (flush != null) flush.run();
                 showReminderChoices(original.id);
                 return true;
             });
-            options.getMenu().add(original.archived ? "Keluarkan dari arsip" : "Arsipkan")
+            options.getMenu().add(original.archived ? getString(R.string.unarchive) : getString(R.string.archive))
                     .setOnMenuItemClickListener(action -> {
                         if (flush != null) flush.run();
                         io.execute(() -> repository.archive(original.id, !original.archived));
                         showList();
                         return true;
                     });
-            options.getMenu().add("Pindahkan ke sampah").setOnMenuItemClickListener(action -> {
+            options.getMenu().add(getString(R.string.move_to_trash)).setOnMenuItemClickListener(action -> {
                 if (flush != null) flush.run();
                 io.execute(() -> repository.moveToTrash(original.id));
                 showList();
@@ -481,7 +617,7 @@ public final class MainActivity extends Activity {
                     android.util.Log.e("NotoNotes", "Cannot save note", error);
                     runOnUiThread(() -> {
                         if (activeDocument == document && savedRevision == revision[0]) dirty[0] = true;
-                        showTransferMessage("Could not save the note.");
+                        showTransferMessage(getString(R.string.error_save_note));
                     });
                 }
             });
@@ -527,7 +663,7 @@ public final class MainActivity extends Activity {
         try {
             startActivityForResult(picker, request);
         } catch (android.content.ActivityNotFoundException error) {
-            showTransferMessage("No file picker is available.");
+            showTransferMessage(getString(R.string.error_no_file_picker));
         }
     }
 
@@ -540,13 +676,14 @@ public final class MainActivity extends Activity {
             try {
                 int count = request == IMPORT_ZIP ? importNotesZip(uri) : exportNotesZip(uri);
                 runOnUiThread(() -> {
-                    showTransferMessage((request == IMPORT_ZIP ? "Imported " : "Exported ") + count + " notes.");
+                    int message = request == IMPORT_ZIP ? R.plurals.imported_notes : R.plurals.exported_notes;
+                    showTransferMessage(getResources().getQuantityString(message, count, count));
                     if (request == IMPORT_ZIP && inHome && !isDestroyed()) loadNotes(search.getText().toString());
                 });
             } catch (java.io.IOException | SecurityException | android.database.sqlite.SQLiteException error) {
                 android.util.Log.e("NotoNotes", "ZIP transfer failed", error);
-                runOnUiThread(() -> showTransferMessage(request == IMPORT_ZIP
-                        ? "Could not import this notes ZIP." : "Could not export notes."));
+                runOnUiThread(() -> showTransferMessage(getString(request == IMPORT_ZIP
+                        ? R.string.error_import_zip : R.string.error_export_zip)));
             }
         });
     }
@@ -571,7 +708,7 @@ public final class MainActivity extends Activity {
         List<Note> notes = repository.exportableNotes();
         try (java.io.OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
             if (output == null) throw new java.io.IOException("Cannot open ZIP destination");
-            NotesZip.write(output, notes);
+            NotesZip.write(output, notes, getString(R.string.untitled));
         }
         return notes.size();
     }
@@ -591,6 +728,67 @@ public final class MainActivity extends Activity {
         return new android.app.AlertDialog.Builder(this, dialogTheme());
     }
 
+    private String themeLabel(String theme) {
+        if ("Light".equals(theme)) return getString(R.string.theme_light);
+        if ("Dark".equals(theme)) return getString(R.string.theme_dark);
+        if ("OLED".equals(theme)) return getString(R.string.theme_oled);
+        return getString(R.string.theme_system);
+    }
+
+    private String languageLabel(String code) {
+        if (AppLocale.ENGLISH.equals(code)) return getString(R.string.language_english);
+        if (AppLocale.INDONESIAN.equals(code)) return getString(R.string.language_indonesian);
+        return getString(R.string.language_system);
+    }
+
+    private String formatNoteError(IllegalArgumentException error) {
+        String message = error instanceof TemplateEngine.TemplateException
+                ? formatTemplateError((TemplateEngine.TemplateException) error)
+                : error.getMessage();
+        return getString(R.string.note_error_suffix, message == null ? "" : message);
+    }
+
+    private String formatTemplateError(TemplateEngine.TemplateException error) {
+        String message;
+        switch (error.code) {
+            case UNTERMINATED_EXPRESSION:
+                message = getString(R.string.template_error_unterminated_expression);
+                break;
+            case UNEXPECTED_INPUT:
+                message = getString(R.string.template_error_unexpected_input,
+                        ((Number) error.args[0]).intValue());
+                break;
+            case EXPECTED_CLOSING_PARENTHESIS:
+                message = getString(R.string.template_error_expected_closing_paren);
+                break;
+            case EXPECTED_EXPRESSION:
+                message = getString(R.string.template_error_expected_expression);
+                break;
+            case UNTERMINATED_STRING:
+                message = getString(R.string.template_error_unterminated_string);
+                break;
+            case EXPECTED_VARIABLE:
+                message = getString(R.string.template_error_expected_variable);
+                break;
+            case DATE_NO_ARGUMENTS:
+                message = getString(R.string.template_error_date_no_args);
+                break;
+            case UNDEFINED_VARIABLE:
+                message = getString(R.string.template_error_undefined_variable, error.args[0]);
+                break;
+            case INVALID_EXPRESSION:
+                message = getString(R.string.template_error_invalid_expression, error.args[0]);
+                break;
+            case OPERATOR_NEEDS_NUMBERS:
+                message = getString(R.string.template_error_operator_needs_numbers);
+                break;
+            default:
+                message = getString(R.string.template_error_division_by_zero);
+                break;
+        }
+        return error.line > 0 ? getString(R.string.template_error_line, error.line, message) : message;
+    }
+
     private void showReminderChoices(String noteId) {
         LineDocument document = activeDocument;
         io.execute(() -> {
@@ -603,12 +801,12 @@ public final class MainActivity extends Activity {
                 panel.setPadding(dp(16), dp(12), dp(16), dp(16));
                 panel.setBackground(roundedCorners(PAPER, 20, 20, 0, 0));
                 LinearLayout header = row();
-                header.addView(label("Reminder types", 22), weight());
-                Button close = button("Close");
+                header.addView(label(getString(R.string.reminder_types), 22), weight());
+                Button close = button(getString(R.string.close));
                 close.setOnClickListener(v -> sheet.dismiss());
                 header.addView(close);
                 panel.addView(header);
-                panel.addView(label("Choose Notification or Alarm for each schedule.", 14));
+                panel.addView(label(getString(R.string.reminder_modes_hint), 14));
                 ScrollView scroll = new ScrollView(this) {
                     @Override protected void onMeasure(int width, int height) {
                         int limit = Math.max(dp(64), getWindow().getDecorView().getHeight() * 3 / 4
@@ -619,15 +817,16 @@ public final class MainActivity extends Activity {
                 LinearLayout list = column();
                 scroll.addView(list);
                 panel.addView(scroll);
-                if (choices.isEmpty()) list.addView(label("Add a date and description to this note to schedule a reminder.", 16));
+                if (choices.isEmpty()) list.addView(label(getString(R.string.reminder_empty_hint), 16));
                 for (int i = 0; i < choices.size(); i++) {
                     final int position = i;
                     ReminderOptions.Option option = choices.get(i);
-                    TextView title = label(option.description.isEmpty() ? "Reminder" : option.description, 18);
+                    TextView title = label(option.description.isEmpty()
+                            ? getString(R.string.reminder) : option.description, 18);
                     list.addView(title);
                     list.addView(label(option.date.replace('T', ' '), 14));
                     android.widget.Switch enabled = new android.widget.Switch(this);
-                    enabled.setText("Enabled");
+                    enabled.setText(R.string.enabled);
                     enabled.setChecked(option.enabled);
                     enabled.setMinHeight(dp(48));
                     list.addView(enabled);
@@ -635,7 +834,9 @@ public final class MainActivity extends Activity {
                     modes.setOrientation(LinearLayout.HORIZONTAL);
                     modes.setBackground(shape(TRACK, 32));
                     modes.setPadding(dp(3), dp(3), dp(3), dp(3));
-                    for (String name : new String[]{"Notification", "Alarm"}) {
+                    String[] modeLabels = {getString(R.string.notification), getString(R.string.alarm)};
+                    String[] modeTags = {"notification", "alarm"};
+                    for (int m = 0; m < modeLabels.length; m++) {
                         android.widget.RadioButton mode = new android.widget.RadioButton(this);
                         mode.setId(View.generateViewId());
                         mode.setButtonDrawable(null);
@@ -647,10 +848,10 @@ public final class MainActivity extends Activity {
                         pill.addState(new int[0], touch(TRACK, 32));
                         mode.setBackground(pill);
                         mode.setTextColor(new ColorStateList(new int[][]{checked, new int[0]}, new int[]{PAPER, INK}));
-                        mode.setText(name);
-                        mode.setTag(name.equals("Alarm") ? "alarm" : "notification");
+                        mode.setText(modeLabels[m]);
+                        mode.setTag(modeTags[m]);
                         modes.addView(mode, new android.widget.RadioGroup.LayoutParams(0, dp(48), 1));
-                        if (option.type.equals(mode.getTag())) modes.check(mode.getId());
+                        if (option.type.equals(modeTags[m])) modes.check(mode.getId());
                     }
                     list.addView(modes);
                     Runnable persist = () -> {
@@ -775,7 +976,8 @@ public final class MainActivity extends Activity {
             this.layout = layout;
             boolean math = getPreferences(0).getBoolean("Math operations", true);
             boolean markdown = getPreferences(0).getBoolean("Markdown system", true);
-            buffer = new NoteBuffer(source, math, markdown, text -> markwon.toMarkdown(text));
+            buffer = new NoteBuffer(source, math, markdown, text -> markwon.toMarkdown(text),
+                    MainActivity.this::formatNoteError);
             layout.setClickable(true);
             layout.setOnClickListener(v -> finishEditing());
             layout.addView(rowsHost, new LinearLayout.LayoutParams(-1, -2));
@@ -825,8 +1027,8 @@ public final class MainActivity extends Activity {
             calendarAction.setBackgroundColor(android.graphics.Color.TRANSPARENT);
             calendarAction.setPadding(dp(12), dp(12), dp(12), dp(12));
             calendarAction.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-            calendarAction.setContentDescription("Pick date");
-            calendarAction.setTooltipText("Pick date");
+            calendarAction.setContentDescription(getString(R.string.pick_date));
+            calendarAction.setTooltipText(getString(R.string.pick_date));
             calendarAction.setVisibility(View.GONE);
             editorFrame.addView(calendarAction, calendarParams);
             calendarAction.setOnClickListener(v -> pickDate());
@@ -868,9 +1070,8 @@ public final class MainActivity extends Activity {
                 paintRun(text, Math.max(0, run.start() - base), Math.min(text.length(), run.end() - base), run);
         }
 
-        void addStyleChoice(LinearLayout toolbar, String key, String[] labels, int[] values) {
-            boolean size = key.equals("Text size");
-            ImageButton action = iconButton(size ? R.drawable.ic_text_size : R.drawable.ic_text_color, key);
+        void addStyleChoice(LinearLayout toolbar, boolean size, String title, String[] labels, int[] values) {
+            ImageButton action = iconButton(size ? R.drawable.ic_text_size : R.drawable.ic_text_color, title);
             toolbar.addView(action, new LinearLayout.LayoutParams(dp(48), dp(48)));
             styleChoice(action, false);
             action.setOnClickListener(v -> {
@@ -1042,7 +1243,7 @@ public final class MainActivity extends Activity {
             for (int i = 0; i < rows.size(); i++) {
                 CharSequence preview = buffer.preview(i);
                 boolean empty = preview == null || preview.length() == 0;
-                rows.get(i).preview.setHint(empty ? (count == 1 ? "Write something…" : " ") : null);
+                rows.get(i).preview.setHint(empty ? (count == 1 ? getString(R.string.editor_hint) : " ") : null);
             }
         }
 
@@ -1352,24 +1553,24 @@ public final class MainActivity extends Activity {
             secondsPicker.setValue(initial.getSecond());
             secondsPicker.setWrapSelectorWheel(true);
             secondsPicker.setFormatter(value -> String.format(java.util.Locale.ROOT, "%02d", value));
-            secondsPicker.setContentDescription("Seconds");
+            secondsPicker.setContentDescription(getString(R.string.seconds));
 
             LinearLayout pickerContent = column();
             pickerContent.setPadding(dp(20), dp(8), dp(20), dp(8));
             pickerContent.addView(datePicker, new LinearLayout.LayoutParams(-1, -2));
             pickerContent.addView(timePicker, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout secondsRow = row();
-            secondsRow.addView(label("Seconds", 16), new LinearLayout.LayoutParams(0, -2, 1));
+            secondsRow.addView(label(getString(R.string.seconds), 16), new LinearLayout.LayoutParams(0, -2, 1));
             secondsRow.addView(secondsPicker, new LinearLayout.LayoutParams(dp(72), dp(120)));
             pickerContent.addView(secondsRow, new LinearLayout.LayoutParams(-1, -2));
 
             ScrollView scroll = new ScrollView(MainActivity.this);
             scroll.addView(pickerContent);
             android.app.AlertDialog dialog = dialogBuilder()
-                    .setTitle("Pick date and time (HH:mm:ss)")
+                    .setTitle(R.string.pick_date_time_title)
                     .setView(scroll)
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("OK", (d, which) -> {
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.ok, (d, which) -> {
                         java.time.LocalDateTime chosen = java.time.LocalDateTime.of(
                                 datePicker.getYear(), datePicker.getMonth() + 1,
                                 datePicker.getDayOfMonth(), timePicker.getHour(),
@@ -1394,7 +1595,8 @@ public final class MainActivity extends Activity {
         LinearLayout tabs = row();
         android.widget.RadioGroup folders = new android.widget.RadioGroup(this);
         folders.setOrientation(LinearLayout.HORIZONTAL);
-        String[] labels = {"Notes", "Archive", "Trash"};
+        String[] labels = {getString(R.string.folder_notes), getString(R.string.folder_archive),
+                getString(R.string.folder_trash)};
         for (String name : labels) {
             android.widget.RadioButton tab = new android.widget.RadioButton(this);
             tab.setId(View.generateViewId());
@@ -1419,6 +1621,7 @@ public final class MainActivity extends Activity {
             selectedTrashIds.clear();
             updateTrashActions();
             content.removeAllViews();
+            animateListIn = true;
             loadNotes(search.getText().toString());
         });
         tabs.addView(folders, new LinearLayout.LayoutParams(-1, -2));
@@ -1434,10 +1637,11 @@ public final class MainActivity extends Activity {
         if (selectedTrashIds.isEmpty()) return;
         String[] ids = selectedTrashIds.toArray(new String[0]);
         android.app.AlertDialog dialog = dialogBuilder()
-                .setTitle("Wipe selected notes?")
-                .setMessage("This permanently deletes " + ids.length + " selected notes.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Wipe", (dialogInterface, which) -> io.execute(() -> {
+                .setTitle(R.string.wipe_selected_title)
+                .setMessage(getResources().getQuantityString(
+                        R.plurals.wipe_selected_message, ids.length, ids.length))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.wipe, (dialogInterface, which) -> io.execute(() -> {
                     for (String id : ids) repository.deletePermanently(id);
                     runOnUiThread(() -> {
                         selectedTrashIds.removeAll(java.util.Arrays.asList(ids));
@@ -1451,10 +1655,10 @@ public final class MainActivity extends Activity {
 
     private void confirmWipeAll() {
         android.app.AlertDialog dialog = dialogBuilder()
-                .setTitle("Wipe all trash?")
-                .setMessage("This permanently deletes every note in Trash.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Wipe all", (dialogInterface, which) -> io.execute(() -> {
+                .setTitle(R.string.wipe_all_title)
+                .setMessage(R.string.wipe_all_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.wipe_all, (dialogInterface, which) -> io.execute(() -> {
                     repository.deleteAllTrashed();
                     runOnUiThread(() -> {
                         selectedTrashIds.clear();
@@ -1471,14 +1675,14 @@ public final class MainActivity extends Activity {
         inHome = false;
         LinearLayout page = screen();
         LinearLayout header = row();
-        ImageButton back = iconButton(R.drawable.ic_arrow_back, "Back");
+        ImageButton back = iconButton(R.drawable.ic_arrow_back, getString(R.string.back));
         back.setOnClickListener(v -> showList());
         header.addView(back);
-        TextView title = label("Settings", 24);
+        TextView title = label(getString(R.string.settings), 24);
         title.setPadding(dp(8), 0, 0, 0);
         header.addView(title);
         page.addView(header);
-        TextView intro = label("Make Noto Notes work the way you prefer.", 14);
+        TextView intro = label(getString(R.string.settings_intro), 14);
         intro.setTextColor(0xff777267);
         intro.setPadding(dp(16), dp(2), dp(16), dp(20));
         page.addView(intro);
@@ -1488,7 +1692,7 @@ public final class MainActivity extends Activity {
         settings.setPadding(dp(16), 0, dp(16), dp(16));
         scroll.addView(settings);
 
-        settings.addView(sectionHeading("Appearance"));
+        settings.addView(sectionHeading(getString(R.string.settings_section_appearance)));
         LinearLayout appearance = column();
         appearance.setBackground(shape(PAPER, 16));
         LinearLayout themeRow = row();
@@ -1496,56 +1700,98 @@ public final class MainActivity extends Activity {
         themeRow.setMinimumHeight(dp(68));
         themeRow.setBackground(touch(PAPER, 16));
         LinearLayout themeCopy = column();
-        themeCopy.addView(label("Theme", 16));
-        TextView themeHint = label("Light, dark, OLED black, or follow device settings.", 13);
+        themeCopy.addView(label(getString(R.string.theme), 16));
+        TextView themeHint = label(getString(R.string.theme_hint), 13);
         themeHint.setTextColor(0xff777267);
         themeCopy.addView(themeHint);
         themeRow.addView(themeCopy, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView themeValue = label(getPreferences(0).getString("theme", "System") + "  ›", 14);
+        TextView themeValue = label(getString(R.string.setting_value,
+                themeLabel(getPreferences(0).getString("theme", "System"))), 14);
         themeValue.setTextColor(OLIVE);
         themeRow.addView(themeValue);
+        String[] themeValues = {"System", "Light", "Dark", "OLED"};
+        String[] themeLabels = {getString(R.string.theme_system), getString(R.string.theme_light),
+                getString(R.string.theme_dark), getString(R.string.theme_oled)};
         themeRow.setOnClickListener(v -> dialogBuilder()
-                .setTitle("Theme").setItems(new String[]{"System", "Light", "Dark", "OLED"}, (dialog, index) -> {
-                    getPreferences(0).edit().putString("theme", new String[]{"System", "Light", "Dark", "OLED"}[index]).apply();
+                .setTitle(R.string.theme).setItems(themeLabels, (dialog, index) -> {
+                    getPreferences(0).edit().putString("theme", themeValues[index]).apply();
                     recreate();
                 }).show());
         appearance.addView(themeRow);
+        View appearanceDivider = new View(this);
+        appearanceDivider.setBackgroundColor(TRACK);
+        LinearLayout.LayoutParams appearanceDividerParams = new LinearLayout.LayoutParams(-1, dp(1));
+        appearanceDividerParams.setMargins(dp(16), 0, dp(16), 0);
+        appearance.addView(appearanceDivider, appearanceDividerParams);
+        LinearLayout languageRow = row();
+        languageRow.setPadding(dp(16), dp(12), dp(16), dp(12));
+        languageRow.setMinimumHeight(dp(68));
+        languageRow.setBackground(touch(PAPER, 16));
+        LinearLayout languageCopy = column();
+        languageCopy.addView(label(getString(R.string.language), 16));
+        TextView languageHint = label(getString(R.string.language_hint), 13);
+        languageHint.setTextColor(0xff777267);
+        languageCopy.addView(languageHint);
+        languageRow.addView(languageCopy, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView languageValue = label(getString(R.string.setting_value,
+                languageLabel(AppLocale.get(this))), 14);
+        languageValue.setTextColor(OLIVE);
+        languageRow.addView(languageValue);
+        String[] languageCodes = {AppLocale.SYSTEM, AppLocale.ENGLISH, AppLocale.INDONESIAN};
+        String[] languageLabels = {getString(R.string.language_system),
+                getString(R.string.language_english), getString(R.string.language_indonesian)};
+        languageRow.setOnClickListener(v -> dialogBuilder()
+                .setTitle(R.string.language).setItems(languageLabels, (dialog, index) -> {
+                    AppLocale.set(this, languageCodes[index]);
+                    ReminderScheduler.ensureChannels(this);
+                    recreate();
+                }).show());
+        appearance.addView(languageRow);
         settings.addView(appearance, spaced());
 
-        settings.addView(sectionHeading("Reading and calculations"));
+        settings.addView(sectionHeading(getString(R.string.settings_section_reading)));
         LinearLayout rendering = column();
         rendering.setBackground(shape(PAPER, 16));
-        addSettingToggle(rendering, "Markdown preview", "Render Markdown formatting in note lines.", "Markdown system");
+        addSettingToggle(rendering, getString(R.string.markdown_preview),
+                getString(R.string.markdown_preview_hint), "Markdown system");
         View divider = new View(this);
         divider.setBackgroundColor(TRACK);
         LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(-1, dp(1));
         dividerParams.setMargins(dp(16), 0, dp(16), 0);
         rendering.addView(divider, dividerParams);
-        addSettingToggle(rendering, "Calculation templates", "Evaluate variables and expressions in notes.", "Math operations");
+        addSettingToggle(rendering, getString(R.string.calculation_templates),
+                getString(R.string.calculation_templates_hint), "Math operations");
         settings.addView(rendering, spaced());
-        settings.addView(sectionHeading("Backup and restore"));
+        settings.addView(sectionHeading(getString(R.string.settings_section_backup)));
         LinearLayout backup = column();
         backup.setBackground(shape(PAPER, 16));
-        addSettingsAction(backup, "Import ZIP", "Add notes from a ZIP file.",
+        addSettingsAction(backup, getString(R.string.import_zip), getString(R.string.import_zip_hint),
                 () -> chooseNotesZip(IMPORT_ZIP));
-        addSettingsAction(backup, "Export ZIP", "Save active and archived notes as a ZIP file.",
+        addSettingsAction(backup, getString(R.string.export_zip), getString(R.string.export_zip_hint),
                 () -> chooseNotesZip(EXPORT_ZIP));
         settings.addView(backup, spaced());
 
-        settings.addView(sectionHeading("Alarms and notifications"));
+        settings.addView(sectionHeading(getString(R.string.settings_section_alarms)));
         LinearLayout reminderSettings = column();
         reminderSettings.setBackground(shape(PAPER, 16));
-        addSettingsAction(reminderSettings, "Notifications", "Allow notifications and manage how reminders appear.", this::openNotificationSettings);
-        addSettingsAction(reminderSettings, "Notification sound", "Change sound and vibration for notifications.", () -> openReminderChannel(ReminderScheduler.CHANNEL));
-        addSettingsAction(reminderSettings, "Alarm sound", "Change sound and vibration for alarms.", () -> openReminderChannel(ReminderScheduler.ALARM_CHANNEL));
+        addSettingsAction(reminderSettings, getString(R.string.notifications),
+                getString(R.string.notifications_hint), this::openNotificationSettings);
+        addSettingsAction(reminderSettings, getString(R.string.notification_sound),
+                getString(R.string.notification_sound_hint),
+                () -> openReminderChannel(ReminderScheduler.CHANNEL));
+        addSettingsAction(reminderSettings, getString(R.string.alarm_sound),
+                getString(R.string.alarm_sound_hint),
+                () -> openReminderChannel(ReminderScheduler.ALARM_CHANNEL));
         if (android.os.Build.VERSION.SDK_INT >= 31) {
-            addSettingsAction(reminderSettings, "Precise reminders", "Allow reminders close to their scheduled time.", this::openExactAlarmSettings);
+            addSettingsAction(reminderSettings, getString(R.string.precise_reminders),
+                    getString(R.string.precise_reminders_hint), this::openExactAlarmSettings);
         }
         settings.addView(reminderSettings, spaced());
-        settings.addView(sectionHeading("Help"));
+        settings.addView(sectionHeading(getString(R.string.settings_section_help)));
         LinearLayout help = column();
         help.setBackground(shape(PAPER, 16));
-        addSettingsAction(help, "Tutorial and permissions", "Review how date reminders and permissions work.", this::showOnboarding);
+        addSettingsAction(help, getString(R.string.tutorial_permissions),
+                getString(R.string.tutorial_permissions_hint), this::showOnboarding);
         settings.addView(help, spaced());
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
@@ -1555,7 +1801,7 @@ public final class MainActivity extends Activity {
         LinearLayout item = column();
         item.setPadding(dp(16), dp(12), dp(16), dp(12));
         item.setBackground(touch(PAPER, 12));
-        item.addView(label(title + "  ›", 16));
+        item.addView(label(getString(R.string.setting_value, title), 16));
         TextView hint = label(description, 13);
         hint.setTextColor(0xff777267);
         item.addView(hint);
@@ -1588,37 +1834,37 @@ public final class MainActivity extends Activity {
         scroll.addView(content);
         android.widget.ImageView illustration = new android.widget.ImageView(this);
         illustration.setImageResource(R.drawable.onboarding_reminders);
-        illustration.setContentDescription("Illustration of a note and a reminder clock");
+        illustration.setContentDescription(getString(R.string.onboarding_illustration));
         illustration.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         content.addView(illustration, new LinearLayout.LayoutParams(-1, dp(180)));
-        TextView title = label("Notes that remember with you", 24);
+        TextView title = label(getString(R.string.onboarding_title), 24);
         content.addView(title);
-        content.addView(label("Write your notes and turn a date into a reminder in a few steps.", 15));
+        content.addView(label(getString(R.string.onboarding_subtitle), 15));
         if (tutorialStep == 0) {
-        content.addView(sectionHeading("1  Add a date"));
-        content.addView(label("In a note, choose Date on the toolbar, then select a date and time and write a description.", 15));
+        content.addView(sectionHeading(getString(R.string.onboarding_step1_title)));
+        content.addView(label(getString(R.string.onboarding_step1_body), 15));
         } else if (tutorialStep == 1) {
-        content.addView(sectionHeading("2  Choose how to be reminded"));
-        content.addView(label("Open the note options and choose Date reminders. Set each date to a notification or an alarm with an alarm sound.", 15));
+        content.addView(sectionHeading(getString(R.string.onboarding_step2_title)));
+        content.addView(label(getString(R.string.onboarding_step2_body), 15));
         } else {
-        content.addView(sectionHeading("3  Allow reminders"));
-        content.addView(label("Notifications let reminders appear. Precise alarm access helps them arrive close to the chosen time. You can change both later in Settings.", 15));
-        Button notifications = button("Notification settings");
+        content.addView(sectionHeading(getString(R.string.onboarding_step3_title)));
+        content.addView(label(getString(R.string.onboarding_step3_body), 15));
+        Button notifications = button(getString(R.string.notification_settings));
         notifications.setOnClickListener(v -> openNotificationSettings());
         content.addView(notifications, spaced());
         if (android.os.Build.VERSION.SDK_INT >= 31) {
-            Button precise = button("Precise alarm settings");
+            Button precise = button(getString(R.string.precise_alarm_settings));
             precise.setOnClickListener(v -> openExactAlarmSettings());
             content.addView(precise, spaced());
         }
-        content.addView(label("Reminders are restored after a device restart. Files you choose stay under your control; no file access permission is needed.", 14));
+        content.addView(label(getString(R.string.onboarding_restore_note), 14));
         }
         if (tutorialStep > 0) {
-            Button back = button("Previous");
+            Button back = button(getString(R.string.previous));
             back.setOnClickListener(v -> { tutorialStep--; showOnboarding(); });
             content.addView(back, spaced());
         }
-        Button done = button(tutorialStep == 2 ? "Get started" : "Next");
+        Button done = button(getString(tutorialStep == 2 ? R.string.get_started : R.string.next));
         done.setOnClickListener(v -> {
             if (tutorialStep == 2) finishOnboarding();
             else { tutorialStep++; showOnboarding(); }
@@ -1686,10 +1932,10 @@ public final class MainActivity extends Activity {
         exactPermissionDialogShowing = true;
         getPreferences(0).edit().putBoolean("exact_alarm_prompted", true).apply();
         dialogBuilder()
-                .setTitle("Precise reminders")
-                .setMessage("Allow alarms and reminders so date reminders can arrive close to their scheduled time. Without access, Android may delay them.")
-                .setNegativeButton("Not now", null)
-                .setPositiveButton("Open settings", (dialog, which) -> openExactAlarmSettings())
+                .setTitle(R.string.precise_reminders)
+                .setMessage(R.string.precise_alarm_prompt_message)
+                .setNegativeButton(R.string.not_now, null)
+                .setPositiveButton(R.string.open_settings, (dialog, which) -> openExactAlarmSettings())
                 .setOnDismissListener(dialog -> exactPermissionDialogShowing = false)
                 .show();
     }
@@ -1845,10 +2091,10 @@ public final class MainActivity extends Activity {
     }
 
     private void installPencil(LinearLayout page, View strip, LinearLayout toolbar, LineDocument document, InkPad pad) {
-        ImageButton pencil = iconButton(R.drawable.ic_pencil, "Drawing");
+        ImageButton pencil = iconButton(R.drawable.ic_pencil, getString(R.string.drawing));
         toolbar.addView(pencil, new LinearLayout.LayoutParams(dp(48), dp(48)));
         styleChoice(pencil, false);
-        ImageButton eraser = iconButton(R.drawable.ic_eraser, "Eraser");
+        ImageButton eraser = iconButton(R.drawable.ic_eraser, getString(R.string.eraser));
         toolbar.addView(eraser, new LinearLayout.LayoutParams(dp(48), dp(48)));
         styleChoice(eraser, false);
         LinearLayout panel = row();
@@ -1859,9 +2105,11 @@ public final class MainActivity extends Activity {
         placement.bottomMargin = dp(12);
         page.addView(panel, page.indexOfChild(strip), placement);
         int[] colors = {INK, OLIVE, 0xff347cc2, 0xffcb4747};
-        String[] names = {"Ink", "Olive", "Blue", "Red"};
+        String[] names = {getString(R.string.color_ink), getString(R.string.color_olive),
+                getString(R.string.color_blue), getString(R.string.color_red)};
         int[] icons = {R.drawable.ic_brush_thin, R.drawable.ic_brush_medium, R.drawable.ic_brush_thick};
-        String[] thickness = {"Thin", "Medium", "Thick"};
+        String[] thickness = {getString(R.string.brush_thin), getString(R.string.brush_medium),
+                getString(R.string.brush_thick)};
         int selectedWidth = getPreferences(0).getInt("penWidth", 0);
         int selectedColor = getPreferences(0).getInt("penColor", 0);
         pad.width = 1 + 2 * selectedWidth;

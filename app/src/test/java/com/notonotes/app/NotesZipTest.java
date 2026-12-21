@@ -17,7 +17,7 @@ public class NotesZipTest {
         try {
             NotesZip.write(new FileOutputStream(archive), List.of(
                     Note.create("Rapat/Tim", "# Rapat\n\n**Café**\n"),
-                    Note.create("rapat_tim", "date(2030-01-01) = 'Uji'")));
+                    Note.create("rapat_tim", "date(2030-01-01) = 'Uji'")), "Untitled");
             try (ZipFile zip = new ZipFile(archive)) {
                 assertNotNull(zip.getEntry("Rapat_Tim/notes.md"));
                 assertNotNull(zip.getEntry("rapat_tim 2/notes.md"));
@@ -33,7 +33,8 @@ public class NotesZipTest {
 
     @Test public void incrementsNamesRegardlessOfCase() {
         Set<String> used = new HashSet<>(Set.of("rapat", "rapat 2"));
-        assertEquals("Rapat 3", NoteNames.unique("Rapat", used));
-        assertEquals("Rapat 4", NoteNames.unique("Rapat 2", used));
+        assertEquals("Rapat 3", NoteNames.unique("Rapat", used, "Untitled"));
+        assertEquals("Rapat 4", NoteNames.unique("Rapat 2", used, "Untitled"));
+        assertEquals("Untitled", NoteNames.unique("", used, "Untitled"));
     }
 }

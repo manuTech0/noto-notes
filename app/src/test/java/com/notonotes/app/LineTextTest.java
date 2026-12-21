@@ -45,12 +45,14 @@ public final class LineTextTest {
         assertEquals("pha\nbeta\ngam", selected);
 
         String pasted = source.substring(0, start) + "[" + selected + "]" + source.substring(end);
-        NoteBuffer buffer = new NoteBuffer(pasted, true, false, text -> text);
+        NoteBuffer buffer = new NoteBuffer(pasted, true, false, text -> text,
+                error -> " (Error: " + error.getMessage() + ")");
         assertEquals(pasted, buffer.source());
         assertTrue(buffer.source().contains("[" + selected + "]"));
 
         String deleted = source.substring(0, start) + source.substring(end);
-        NoteBuffer cut = new NoteBuffer(deleted, true, false, text -> text);
+        NoteBuffer cut = new NoteBuffer(deleted, true, false, text -> text,
+                error -> " (Error: " + error.getMessage() + ")");
         assertEquals("alma", cut.source());
         assertFalse(cut.source().contains(selected));
     }

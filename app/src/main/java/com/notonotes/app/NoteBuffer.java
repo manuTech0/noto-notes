@@ -15,6 +15,10 @@ final class NoteBuffer {
         CharSequence format(String text);
     }
 
+    interface ErrorFormatter {
+        String format(IllegalArgumentException error);
+    }
+
     static final class Diff {
         final int prefix;
         final int removed;
@@ -45,14 +49,17 @@ final class NoteBuffer {
     private final boolean mathEnabled;
     private final boolean markdownEnabled;
     private final Formatter formatter;
+    private final ErrorFormatter errorFormatter;
     private int isolatedIndex = -1;
     private int evaluationCount;
     private int formatCount;
 
-    NoteBuffer(String source, boolean mathEnabled, boolean markdownEnabled, Formatter formatter) {
+    NoteBuffer(String source, boolean mathEnabled, boolean markdownEnabled,
+               Formatter formatter, ErrorFormatter errorFormatter) {
         this.mathEnabled = mathEnabled;
         this.markdownEnabled = markdownEnabled;
         this.formatter = formatter;
+        this.errorFormatter = errorFormatter;
         lines.addAll(LineText.split(source));
         for (int i = 0; i < lines.size(); i++) rendered.add(new RenderedLine());
     }
@@ -95,7 +102,7 @@ final class NoteBuffer {
             }
             RenderedLine cached = rendered.get(index);
             cached.undo = null;
-            String evaluated = evaluateSource(lines.get(index), engine, bindings, mathEnabled);
+            String evaluated = evaluateSource(lines.get(index), engine, bindings, mathEnabled, errorFormatter);
             applyEvaluated(cached, evaluated);
             for (int i = index + 1; i < rendered.size(); i++) rendered.get(i).changed = false;
             bindings.clear();
@@ -115,12 +122,13 @@ final class NoteBuffer {
                     else bindings.remove(name);
                 };
             }
-            String evaluated = evaluateSource(source, engine, bindings, mathEnabled);
+            String evaluated = evaluateSource(source, engine, bindings, mathEnabled, errorFormatter);
             applyEvaluated(cached, evaluated);
         }
     }
 
-    static List<CharSequence> previewExcerpt(String source, boolean mathEnabled, Formatter formatter) {
+    static List<CharSequence> previewExcerpt(String source, boolean mathEnabled,
+                                              Formatter formatter, ErrorFormatter errorFormatter) {
         List<CharSequence> excerpt = new ArrayList<>(3);
         TemplateEngine engine = new TemplateEngine();
         Map<String, Object> bindings = new HashMap<>();
@@ -131,7 +139,7 @@ final class NoteBuffer {
             String line = source.substring(start, end);
             start = end + 1;
             if (line.trim().isEmpty()) continue;
-            String evaluated = evaluateSource(line, engine, bindings, mathEnabled);
+            String evaluated = evaluateSource(line, engine, bindings, mathEnabled, errorFormatter);
             CharSequence preview = formatter.format(evaluated);
             if (preview != null && preview.length() > 0) excerpt.add(preview);
         }
@@ -139,13 +147,14 @@ final class NoteBuffer {
     }
 
     private static String evaluateSource(String source, TemplateEngine engine,
-                                         Map<String, Object> bindings, boolean mathEnabled) {
+                                         Map<String, Object> bindings, boolean mathEnabled,
+                                         ErrorFormatter errorFormatter) {
         String evaluated = source;
         if (mathEnabled) {
             try {
                 evaluated = engine.evaluateLine(source, bindings);
             } catch (IllegalArgumentException error) {
-                evaluated = source + " (Error: " + error.getMessage() + ")";
+                evaluated = source + errorFormatter.format(error);
             }
         }
         return EMBEDDED_IMAGE.matcher(evaluated).replaceAll("$1");

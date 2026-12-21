@@ -25,11 +25,11 @@ public final class NotesZip {
 
     private NotesZip() {}
 
-    public static void write(OutputStream output, List<Note> notes) throws IOException {
+    public static void write(OutputStream output, List<Note> notes, String untitled) throws IOException {
         Set<String> folders = new HashSet<>();
         try (ZipOutputStream zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
             for (Note note : notes) {
-                String folder = NoteNames.unique(folderName(note.title), folders);
+                String folder = NoteNames.unique(folderName(note.title), folders, untitled);
                 zip.putNextEntry(new ZipEntry(folder + MARKDOWN_PATH));
                 zip.write(note.body.getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();

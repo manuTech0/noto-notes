@@ -1,0 +1,176 @@
+<resources>
+    <string name="app_name">Noto Notes</string>
+
+    <!-- Common -->
+    <string name="untitled">Tanpa judul</string>
+    <string name="back">Kembali</string>
+    <string name="cancel">Batal</string>
+    <string name="ok">OK</string>
+    <string name="close">Tutup</string>
+    <string name="settings">Pengaturan</string>
+    <string name="menu">Menu</string>
+    <string name="new_note">Catatan baru</string>
+    <string name="new_note_title">Catatan Baru</string>
+    <string name="search_notes">Cari catatan</string>
+    <string name="note_options">Opsi catatan</string>
+    <string name="save_changes">Simpan perubahan</string>
+    <string name="setting_value">%1$s  ›</string>
+    <string name="note">catatan</string>
+    <string name="select_note">Pilih %1$s</string>
+
+    <!-- Note list -->
+    <string name="archive_empty">Arsip kosong</string>
+    <string name="trash_empty">Sampah kosong</string>
+    <string name="notes_empty">Belum ada catatan</string>
+    <string name="search_empty">Tidak ada yang cocok</string>
+    <string name="notes_local_hint">Catatan yang Anda tulis di sini tetap di perangkat ini.</string>
+    <string name="unarchive">Batalkan arsip</string>
+    <string name="archive">Arsipkan</string>
+    <string name="move_to_trash">Pindahkan ke sampah</string>
+    <string name="restore">Pulihkan</string>
+    <string name="move_note_to_trash_title">Pindahkan catatan ke sampah?</string>
+    <string name="move">Pindahkan</string>
+    <string name="folder_notes">Catatan</string>
+    <string name="folder_archive">Arsip</string>
+    <string name="folder_trash">Sampah</string>
+    <string name="wipe_selected">Hapus terpilih</string>
+    <string name="wipe_all">Hapus semua</string>
+    <string name="wipe">Hapus</string>
+    <string name="wipe_selected_title">Hapus catatan terpilih?</string>
+    <string name="wipe_all_title">Hapus semua sampah?</string>
+    <string name="wipe_all_message">Ini akan menghapus semua catatan di Sampah secara permanen.</string>
+    <plurals name="wipe_selected_message">
+        <item quantity="other">Ini akan menghapus %1$d catatan terpilih secara permanen.</item>
+    </plurals>
+
+    <!-- Editor -->
+    <string name="editor_hint">Tulis sesuatu…</string>
+    <string name="pick_date">Pilih tanggal</string>
+    <string name="pick_date_time_title">Pilih tanggal dan waktu (HH:mm:ss)</string>
+    <string name="seconds">Detik</string>
+    <string name="text_size">Ukuran teks</string>
+    <string name="text_color">Warna teks</string>
+    <string name="size_small">Kecil</string>
+    <string name="size_normal">Normal</string>
+    <string name="size_large">Besar</string>
+    <string name="size_extra_large">Sangat besar</string>
+    <string name="color_ink">Tinta</string>
+    <string name="color_olive">Zaitun</string>
+    <string name="color_blue">Biru</string>
+    <string name="color_red">Merah</string>
+    <string name="format_heading">Judul</string>
+    <string name="format_bold">Tebal</string>
+    <string name="format_italic">Miring</string>
+    <string name="format_quote">Kutipan</string>
+    <string name="format_bullet_list">Daftar poin</string>
+    <string name="format_numbered_list">Daftar bernomor</string>
+    <string name="format_task_list">Daftar tugas</string>
+    <string name="format_code">Kode</string>
+    <string name="format_link">Tautan</string>
+    <string name="format_variable">Variabel</string>
+    <string name="format_variable_prefix">"nama = "</string>
+    <string name="format_calculation">Perhitungan</string>
+    <string name="format_date">Tanggal</string>
+    <string name="description_placeholder">Deskripsi</string>
+    <string name="date_reminders">Pengingat tanggal</string>
+    <string name="drawing">Menggambar</string>
+    <string name="eraser">Penghapus</string>
+    <string name="brush_thin">Tipis</string>
+    <string name="brush_medium">Sedang</string>
+    <string name="brush_thick">Tebal</string>
+    <string name="cd_note_drawing">Gambar catatan</string>
+
+    <!-- Reminders -->
+    <string name="reminder_types">Jenis pengingat</string>
+    <string name="reminder_modes_hint">Pilih Notifikasi atau Alarm untuk setiap jadwal.</string>
+    <string name="reminder_empty_hint">Tambahkan tanggal dan deskripsi ke catatan ini untuk menjadwalkan pengingat.</string>
+    <string name="reminder">Pengingat</string>
+    <string name="enabled">Aktif</string>
+    <string name="notification">Notifikasi</string>
+    <string name="alarm">Alarm</string>
+    <string name="channel_notifications">Notifikasi tanggal</string>
+    <string name="channel_alarms">Alarm tanggal</string>
+
+    <!-- Transfers and errors -->
+    <string name="error_save_drawing">Gagal menyimpan gambar.</string>
+    <string name="error_save_note">Gagal menyimpan catatan.</string>
+    <string name="error_no_file_picker">Tidak ada pemilih file yang tersedia.</string>
+    <string name="error_import_zip">Gagal mengimpor ZIP catatan ini.</string>
+    <string name="error_export_zip">Gagal mengekspor catatan.</string>
+    <plurals name="imported_notes">
+        <item quantity="other">Berhasil mengimpor %1$d catatan.</item>
+    </plurals>
+    <plurals name="exported_notes">
+        <item quantity="other">Berhasil mengekspor %1$d catatan.</item>
+    </plurals>
+    <string name="note_error_suffix">" (Kesalahan: %1$s)"</string>
+    <string name="template_error_line">Baris %1$d: %2$s</string>
+    <string name="template_error_unterminated_expression">Ekspresi tidak ditutup</string>
+    <string name="template_error_unexpected_input">Input tidak terduga di kolom %1$d</string>
+    <string name="template_error_expected_closing_paren">Diharapkan tanda kurung tutup</string>
+    <string name="template_error_expected_expression">Diharapkan ekspresi</string>
+    <string name="template_error_unterminated_string">String tidak ditutup</string>
+    <string name="template_error_expected_variable">Diharapkan variabel</string>
+    <string name="template_error_date_no_args">date() tidak menerima argumen</string>
+    <string name="template_error_undefined_variable">Variabel tidak terdefinisi: %1$s</string>
+    <string name="template_error_invalid_expression">Ekspresi tidak valid: %1$s</string>
+    <string name="template_error_operator_needs_numbers">Operator membutuhkan angka</string>
+    <string name="template_error_division_by_zero">Pembagian dengan nol</string>
+
+    <!-- Settings -->
+    <string name="settings_intro">Atur Noto Notes sesuai keinginan Anda.</string>
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_section_reading">Pembacaan dan perhitungan</string>
+    <string name="settings_section_backup">Cadangan dan pemulihan</string>
+    <string name="settings_section_alarms">Alarm dan notifikasi</string>
+    <string name="settings_section_help">Bantuan</string>
+    <string name="theme">Tema</string>
+    <string name="theme_hint">Terang, gelap, hitam OLED, atau ikuti pengaturan perangkat.</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_dark">Gelap</string>
+    <string name="theme_oled">OLED</string>
+    <string name="language">Bahasa</string>
+    <string name="language_hint">Inggris, Indonesia, atau ikuti pengaturan perangkat.</string>
+    <string name="language_system">Sistem</string>
+    <string name="language_english">English</string>
+    <string name="language_indonesian">Bahasa Indonesia</string>
+    <string name="markdown_preview">Pratinjau Markdown</string>
+    <string name="markdown_preview_hint">Tampilkan format Markdown di baris catatan.</string>
+    <string name="calculation_templates">Templat perhitungan</string>
+    <string name="calculation_templates_hint">Hitung variabel dan ekspresi dalam catatan.</string>
+    <string name="import_zip">Impor ZIP</string>
+    <string name="import_zip_hint">Tambahkan catatan dari file ZIP.</string>
+    <string name="export_zip">Ekspor ZIP</string>
+    <string name="export_zip_hint">Simpan catatan aktif dan arsip sebagai file ZIP.</string>
+    <string name="notifications">Notifikasi</string>
+    <string name="notifications_hint">Izinkan notifikasi dan kelola tampilan pengingat.</string>
+    <string name="notification_sound">Suara notifikasi</string>
+    <string name="notification_sound_hint">Ubah suara dan getaran untuk notifikasi.</string>
+    <string name="alarm_sound">Suara alarm</string>
+    <string name="alarm_sound_hint">Ubah suara dan getaran untuk alarm.</string>
+    <string name="precise_reminders">Pengingat presisi</string>
+    <string name="precise_reminders_hint">Izinkan pengingat muncul mendekati waktu yang dijadwalkan.</string>
+    <string name="tutorial_permissions">Tutorial dan izin</string>
+    <string name="tutorial_permissions_hint">Tinjau cara kerja pengingat tanggal dan izin.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_illustration">Ilustrasi catatan dan jam pengingat</string>
+    <string name="onboarding_title">Catatan yang mengingat untuk Anda</string>
+    <string name="onboarding_subtitle">Tulis catatan dan ubah tanggal menjadi pengingat dalam beberapa langkah.</string>
+    <string name="onboarding_step1_title">1  Tambahkan tanggal</string>
+    <string name="onboarding_step1_body">Di catatan, pilih Tanggal di toolbar, lalu pilih tanggal dan waktu serta tulis deskripsi.</string>
+    <string name="onboarding_step2_title">2  Pilih cara diingatkan</string>
+    <string name="onboarding_step2_body">Buka opsi catatan dan pilih Pengingat tanggal. Atur setiap tanggal sebagai notifikasi atau alarm dengan suara alarm.</string>
+    <string name="onboarding_step3_title">3  Izinkan pengingat</string>
+    <string name="onboarding_step3_body">Notifikasi memungkinkan pengingat muncul. Akses alarm presisi membantu pengingat tiba mendekati waktu yang dipilih. Anda dapat mengubah keduanya nanti di Pengaturan.</string>
+    <string name="notification_settings">Pengaturan notifikasi</string>
+    <string name="precise_alarm_settings">Pengaturan alarm presisi</string>
+    <string name="onboarding_restore_note">Pengingat dipulihkan setelah perangkat dimulai ulang. File yang Anda pilih tetap dalam kendali Anda; tidak diperlukan izin akses file.</string>
+    <string name="previous">Sebelumnya</string>
+    <string name="next">Berikutnya</string>
+    <string name="get_started">Mulai</string>
+    <string name="precise_alarm_prompt_message">Izinkan alarm dan pengingat agar pengingat tanggal dapat tiba mendekati waktu yang dijadwalkan. Tanpa akses ini, Android dapat menundanya.</string>
+    <string name="not_now">Nanti saja</string>
+    <string name="open_settings">Buka pengaturan</string>
+</resources>

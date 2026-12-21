@@ -54,7 +54,7 @@ final class InkPad extends View {
         super(context);
         this.save = save;
         density = getResources().getDisplayMetrics().density;
-        setContentDescription("Note drawing");
+        setContentDescription(context.getString(R.string.cd_note_drawing));
     }
 
     void restore(List<byte[]> stored) {

@@ -1,3 +1,179 @@
 <resources>
     <string name="app_name">Noto Notes</string>
+
+    <!-- Common -->
+    <string name="untitled">Untitled</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="close">Close</string>
+    <string name="settings">Settings</string>
+    <string name="menu">Menu</string>
+    <string name="new_note">New note</string>
+    <string name="new_note_title">New Note</string>
+    <string name="search_notes">Search notes</string>
+    <string name="note_options">Note options</string>
+    <string name="save_changes">Save changes</string>
+    <string name="setting_value">%1$s  ›</string>
+    <string name="note">note</string>
+    <string name="select_note">Select %1$s</string>
+
+    <!-- Note list -->
+    <string name="archive_empty">Archive is empty</string>
+    <string name="trash_empty">Trash is empty</string>
+    <string name="notes_empty">No notes yet</string>
+    <string name="search_empty">Nothing matches that</string>
+    <string name="notes_local_hint">Notes you write here stay on this device.</string>
+    <string name="unarchive">Unarchive</string>
+    <string name="archive">Archive</string>
+    <string name="move_to_trash">Move to trash</string>
+    <string name="restore">Restore</string>
+    <string name="move_note_to_trash_title">Move note to trash?</string>
+    <string name="move">Move</string>
+    <string name="folder_notes">Notes</string>
+    <string name="folder_archive">Archive</string>
+    <string name="folder_trash">Trash</string>
+    <string name="wipe_selected">Wipe selected</string>
+    <string name="wipe_all">Wipe all</string>
+    <string name="wipe">Wipe</string>
+    <string name="wipe_selected_title">Wipe selected notes?</string>
+    <string name="wipe_all_title">Wipe all trash?</string>
+    <string name="wipe_all_message">This permanently deletes every note in Trash.</string>
+    <plurals name="wipe_selected_message">
+        <item quantity="one">This permanently deletes %1$d selected note.</item>
+        <item quantity="other">This permanently deletes %1$d selected notes.</item>
+    </plurals>
+
+    <!-- Editor -->
+    <string name="editor_hint">Write something…</string>
+    <string name="pick_date">Pick date</string>
+    <string name="pick_date_time_title">Pick date and time (HH:mm:ss)</string>
+    <string name="seconds">Seconds</string>
+    <string name="text_size">Text size</string>
+    <string name="text_color">Text color</string>
+    <string name="size_small">Small</string>
+    <string name="size_normal">Normal</string>
+    <string name="size_large">Large</string>
+    <string name="size_extra_large">Extra large</string>
+    <string name="color_ink">Ink</string>
+    <string name="color_olive">Olive</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_red">Red</string>
+    <string name="format_heading">Heading</string>
+    <string name="format_bold">Bold</string>
+    <string name="format_italic">Italic</string>
+    <string name="format_quote">Quote</string>
+    <string name="format_bullet_list">Bullet list</string>
+    <string name="format_numbered_list">Numbered list</string>
+    <string name="format_task_list">Task list</string>
+    <string name="format_code">Code</string>
+    <string name="format_link">Link</string>
+    <string name="format_variable">Variable</string>
+    <string name="format_variable_prefix">"name = "</string>
+    <string name="format_calculation">Calculation</string>
+    <string name="format_date">Date</string>
+    <string name="description_placeholder">Description</string>
+    <string name="date_reminders">Date reminders</string>
+    <string name="drawing">Drawing</string>
+    <string name="eraser">Eraser</string>
+    <string name="brush_thin">Thin</string>
+    <string name="brush_medium">Medium</string>
+    <string name="brush_thick">Thick</string>
+    <string name="cd_note_drawing">Note drawing</string>
+
+    <!-- Reminders -->
+    <string name="reminder_types">Reminder types</string>
+    <string name="reminder_modes_hint">Choose Notification or Alarm for each schedule.</string>
+    <string name="reminder_empty_hint">Add a date and description to this note to schedule a reminder.</string>
+    <string name="reminder">Reminder</string>
+    <string name="enabled">Enabled</string>
+    <string name="notification">Notification</string>
+    <string name="alarm">Alarm</string>
+    <string name="channel_notifications">Date notifications</string>
+    <string name="channel_alarms">Date alarms</string>
+
+    <!-- Transfers and errors -->
+    <string name="error_save_drawing">Could not save the drawing.</string>
+    <string name="error_save_note">Could not save the note.</string>
+    <string name="error_no_file_picker">No file picker is available.</string>
+    <string name="error_import_zip">Could not import this notes ZIP.</string>
+    <string name="error_export_zip">Could not export notes.</string>
+    <plurals name="imported_notes">
+        <item quantity="one">Imported %1$d note.</item>
+        <item quantity="other">Imported %1$d notes.</item>
+    </plurals>
+    <plurals name="exported_notes">
+        <item quantity="one">Exported %1$d note.</item>
+        <item quantity="other">Exported %1$d notes.</item>
+    </plurals>
+    <string name="note_error_suffix">" (Error: %1$s)"</string>
+    <string name="template_error_line">Line %1$d: %2$s</string>
+    <string name="template_error_unterminated_expression">Unterminated expression</string>
+    <string name="template_error_unexpected_input">Unexpected input at column %1$d</string>
+    <string name="template_error_expected_closing_paren">Expected closing parenthesis</string>
+    <string name="template_error_expected_expression">Expected expression</string>
+    <string name="template_error_unterminated_string">Unterminated string</string>
+    <string name="template_error_expected_variable">Expected variable</string>
+    <string name="template_error_date_no_args">date() expects no arguments</string>
+    <string name="template_error_undefined_variable">Undefined variable: %1$s</string>
+    <string name="template_error_invalid_expression">Invalid expression: %1$s</string>
+    <string name="template_error_operator_needs_numbers">Operator needs numbers</string>
+    <string name="template_error_division_by_zero">Division by zero</string>
+
+    <!-- Settings -->
+    <string name="settings_intro">Make Noto Notes work the way you prefer.</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_reading">Reading and calculations</string>
+    <string name="settings_section_backup">Backup and restore</string>
+    <string name="settings_section_alarms">Alarms and notifications</string>
+    <string name="settings_section_help">Help</string>
+    <string name="theme">Theme</string>
+    <string name="theme_hint">Light, dark, OLED black, or follow device settings.</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_oled">OLED</string>
+    <string name="language">Language</string>
+    <string name="language_hint">English, Indonesian, or follow device settings.</string>
+    <string name="language_system">System</string>
+    <string name="language_english">English</string>
+    <string name="language_indonesian">Bahasa Indonesia</string>
+    <string name="markdown_preview">Markdown preview</string>
+    <string name="markdown_preview_hint">Render Markdown formatting in note lines.</string>
+    <string name="calculation_templates">Calculation templates</string>
+    <string name="calculation_templates_hint">Evaluate variables and expressions in notes.</string>
+    <string name="import_zip">Import ZIP</string>
+    <string name="import_zip_hint">Add notes from a ZIP file.</string>
+    <string name="export_zip">Export ZIP</string>
+    <string name="export_zip_hint">Save active and archived notes as a ZIP file.</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_hint">Allow notifications and manage how reminders appear.</string>
+    <string name="notification_sound">Notification sound</string>
+    <string name="notification_sound_hint">Change sound and vibration for notifications.</string>
+    <string name="alarm_sound">Alarm sound</string>
+    <string name="alarm_sound_hint">Change sound and vibration for alarms.</string>
+    <string name="precise_reminders">Precise reminders</string>
+    <string name="precise_reminders_hint">Allow reminders close to their scheduled time.</string>
+    <string name="tutorial_permissions">Tutorial and permissions</string>
+    <string name="tutorial_permissions_hint">Review how date reminders and permissions work.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_illustration">Illustration of a note and a reminder clock</string>
+    <string name="onboarding_title">Notes that remember with you</string>
+    <string name="onboarding_subtitle">Write your notes and turn a date into a reminder in a few steps.</string>
+    <string name="onboarding_step1_title">1  Add a date</string>
+    <string name="onboarding_step1_body">In a note, choose Date on the toolbar, then select a date and time and write a description.</string>
+    <string name="onboarding_step2_title">2  Choose how to be reminded</string>
+    <string name="onboarding_step2_body">Open the note options and choose Date reminders. Set each date to a notification or an alarm with an alarm sound.</string>
+    <string name="onboarding_step3_title">3  Allow reminders</string>
+    <string name="onboarding_step3_body">Notifications let reminders appear. Precise alarm access helps them arrive close to the chosen time. You can change both later in Settings.</string>
+    <string name="notification_settings">Notification settings</string>
+    <string name="precise_alarm_settings">Precise alarm settings</string>
+    <string name="onboarding_restore_note">Reminders are restored after a device restart. Files you choose stay under your control; no file access permission is needed.</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="get_started">Get started</string>
+    <string name="precise_alarm_prompt_message">Allow alarms and reminders so date reminders can arrive close to their scheduled time. Without access, Android may delay them.</string>
+    <string name="not_now">Not now</string>
+    <string name="open_settings">Open settings</string>
 </resources>

@@ -15,10 +15,12 @@ import java.util.Set;
 public final class NotesRepository {
     private final NotesDatabase database;
     private final Context context;
+    private final String untitledTitle;
 
     public NotesRepository(NotesDatabase database, Context context) {
         this.database = database;
         this.context = context.getApplicationContext();
+        this.untitledTitle = AppLocale.wrap(this.context).getString(R.string.untitled);
     }
 
     public void rebuildReminders() {
@@ -97,7 +99,7 @@ public final class NotesRepository {
     }
 
     private String saveNote(SQLiteDatabase db, Note note, Set<String> used) {
-        String title = NoteNames.unique(note.title, used);
+        String title = NoteNames.unique(note.title, used, untitledTitle);
         ContentValues record = values(note);
         record.put("title", title);
         db.replaceOrThrow("notes", null, record);

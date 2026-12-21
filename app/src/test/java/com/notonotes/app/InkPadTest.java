@@ -15,7 +15,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 33, manifest = Config.NONE)
+@Config(sdk = 33)
 public class InkPadTest {
     @Test
     public void completedStrokesKeepTheirOwnBrushAndIgnoreInactiveOrCancelledInput() {

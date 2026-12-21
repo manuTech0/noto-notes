@@ -14,9 +14,11 @@ import android.database.sqlite.SQLiteOpenHelper;
 public final class NotesDatabase extends SQLiteOpenHelper {
     private static final String NAME = "noto_notes.sqlite";
     private static final int VERSION = 8;
+    private final Context context;
 
     public NotesDatabase(Context context) {
         super(context, NAME, null, VERSION);
+        this.context = context.getApplicationContext();
     }
 
     @Override
@@ -58,7 +60,8 @@ public final class NotesDatabase extends SQLiteOpenHelper {
         if (oldVersion < 8) db.execSQL("ALTER TABLE notes ADD COLUMN styles TEXT NOT NULL DEFAULT ''");
     }
 
-    private static void deduplicateTitles(SQLiteDatabase db) {
+    private void deduplicateTitles(SQLiteDatabase db) {
+        String untitled = AppLocale.wrap(context).getString(R.string.untitled);
         List<String> ids = new ArrayList<>();
         List<String> titles = new ArrayList<>();
         Set<String> reserved = new HashSet<>();
@@ -75,7 +78,7 @@ public final class NotesDatabase extends SQLiteOpenHelper {
             String title = titles.get(i);
             if (!title.trim().isEmpty() && seen.add(NoteNames.key(title))) continue;
             ContentValues update = new ContentValues();
-            update.put("title", NoteNames.unique(title, reserved));
+            update.put("title", NoteNames.unique(title, reserved, untitled));
             db.update("notes", update, "id=?", new String[]{ids.get(i)});
         }
     }
