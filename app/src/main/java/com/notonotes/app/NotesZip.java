@@ -17,7 +17,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-final class NotesZip {
+public final class NotesZip {
     static final int MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
     private static final int MAX_NOTE_BYTES = 8 * 1024 * 1024;
     private static final int MAX_NOTES = 10_000;
@@ -25,7 +25,7 @@ final class NotesZip {
 
     private NotesZip() {}
 
-    static void write(OutputStream output, List<Note> notes) throws IOException {
+    public static void write(OutputStream output, List<Note> notes) throws IOException {
         Set<String> folders = new HashSet<>();
         try (ZipOutputStream zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
             for (Note note : notes) {
@@ -37,7 +37,7 @@ final class NotesZip {
         }
     }
 
-    static List<Note> read(File archive) throws IOException {
+    public static List<Note> read(File archive) throws IOException {
         List<Note> notes = new ArrayList<>();
         int remaining = MAX_ARCHIVE_BYTES;
         try (ZipFile zip = new ZipFile(archive, StandardCharsets.UTF_8)) {

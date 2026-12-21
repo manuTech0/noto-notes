@@ -62,6 +62,7 @@ public final class MainActivity extends Activity {
     private LineDocument activeDocument;
     private boolean exactPermissionDialogShowing;
     private boolean inOnboarding;
+    private int tutorialStep;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -374,15 +375,43 @@ public final class MainActivity extends Activity {
         LinearLayout lines = column();
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.addView(lines);
+        FrameLayout sheet = new FrameLayout(this);
+        sheet.addView(lines);
+        scroll.addView(sheet);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        LineDocument document = new LineDocument(lines, original.body);
+        LineDocument document = new LineDocument(lines, original.body, original.styles);
         activeDocument = document;
         android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
         strip.setBackgroundColor(TRACK);
         LinearLayout toolbar = row();
         strip.addView(toolbar);
         page.addView(strip);
+        boolean[] firstStroke = {true};
+        InkPad pad = new InkPad(this, stroke -> {
+            if (firstStroke[0]) {
+                // A newly opened blank note may only contain a drawing.
+                document.changed.run();
+                firstStroke[0] = false;
+            }
+            io.execute(() -> {
+                try {
+                    repository.addStroke(original.id, stroke);
+                } catch (android.database.sqlite.SQLiteException error) {
+                    android.util.Log.e("NotoNotes", "Cannot save stroke", error);
+                    runOnUiThread(() -> showTransferMessage("Could not save the drawing."));
+                }
+            });
+        });
+        sheet.addView(pad, new FrameLayout.LayoutParams(-1, -1));
+        io.execute(() -> {
+            List<byte[]> stored = repository.strokes(original.id);
+            runOnUiThread(() -> {
+                if (activeDocument == document && !isDestroyed()) pad.restore(stored);
+            });
+        });
+        installPencil(page, strip, toolbar, document, pad);
+        document.addStyleChoice(toolbar, "Text size", new String[]{"Small", "Normal", "Large", "Extra large"}, new int[]{14, 17, 21, 26});
+        document.addStyleChoice(toolbar, "Text color", new String[]{"Ink", "Olive", "Blue", "Red"}, new int[]{INK, OLIVE, 0xff204d90, 0xff902d30});
         addFormatAction(toolbar, document, R.drawable.ic_title, "Heading", "# ", "");
         addFormatAction(toolbar, document, R.drawable.ic_format_bold, "Bold", "**", "**");
         addFormatAction(toolbar, document, R.drawable.ic_format_italic, "Italic", "*", "*");
@@ -431,7 +460,7 @@ public final class MainActivity extends Activity {
         int[] revision = {0};
         Runnable persist = () -> {
             if (!dirty[0]) return;
-            Note snapshot = original.saved(title.getText().toString(), document.source());
+            Note snapshot = original.saved(title.getText().toString(), document.source(), document.styles.encode());
             int savedRevision = revision[0];
             dirty[0] = false;
             io.execute(() -> {
@@ -666,7 +695,10 @@ public final class MainActivity extends Activity {
     private static final class LineEditor extends EditText {
         private BoundaryDeleteHandler boundaryHandler;
 
-        LineEditor(Activity context) { super(context); }
+        LineEditor(Activity context) {
+            super(context);
+            if (android.os.Build.VERSION.SDK_INT >= 33) setAutoHandwritingEnabled(false);
+        }
 
         void setBoundaryHandler(BoundaryDeleteHandler handler) {
             boundaryHandler = handler;
@@ -732,7 +764,14 @@ public final class MainActivity extends Activity {
         int lastIndex;
         Runnable changed = () -> {};
 
-        LineDocument(LinearLayout layout, String source) {
+        final TypingStyles styles;
+        int typingSize;
+        int typingColor;
+        int firstStyledLine = -1;
+        int lastStyledLine = -1;
+
+        LineDocument(LinearLayout layout, String source, String encodedStyles) {
+            styles = new TypingStyles(encodedStyles);
             this.layout = layout;
             boolean math = getPreferences(0).getBoolean("Math operations", true);
             boolean markdown = getPreferences(0).getBoolean("Markdown system", true);
@@ -747,14 +786,34 @@ public final class MainActivity extends Activity {
             editor.setMinHeight(dp(32));
             editor.setGravity(Gravity.TOP | Gravity.START);
             editor.setTypeface(Typeface.DEFAULT);
-            editor.setTextColor(INK);
-            editor.setTextSize(17);
+            applyStyle(editor);
             editor.setSingleLine(false);
             editor.setBoundaryHandler(new BoundaryDeleteHandler() {
                 @Override public boolean deleteBackward() { return mergeBackward(); }
                 @Override public boolean deleteForward() { return mergeForward(); }
             });
-            editor.addTextChangedListener(watch(this::onEditorTextChanged));
+            editor.addTextChangedListener(new TextWatcher() {
+                public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+                public void onTextChanged(CharSequence text, int start, int before, int count) {
+                    if (syncing || (!documentMode && activeIndex < 0)) return;
+                    if (styles.runs.isEmpty() && typingSize == 0 && typingColor == 0) return;
+                    if (documentMode) {
+                        String source = text.toString();
+                        firstStyledLine = LineText.lineAndColumn(source, start)[0];
+                        lastStyledLine = LineText.lineAndColumn(source, start + count)[0];
+                    } else {
+                        firstStyledLine = activeIndex;
+                        lastStyledLine = activeIndex;
+                    }
+                    int base = editorBase();
+                    styles.replace(base + start, before, count, typingSize, typingColor);
+                }
+                public void afterTextChanged(Editable text) {
+                    if (syncing || (!documentMode && activeIndex < 0)) return;
+                    paintEditor();
+                    onEditorTextChanged();
+                }
+            });
             editor.setOnFocusChangeListener((v, focused) -> {
                 if (!focused) editor.post(() -> {
                     if (!editor.hasFocus()) finishEditing();
@@ -778,6 +837,63 @@ public final class MainActivity extends Activity {
             updateHints();
         }
 
+        void applyStyle(TextView view) {
+            view.setTextSize(17);
+            view.setTextColor(INK);
+        }
+
+        int editorBase() {
+            return documentMode || activeIndex <= 0 ? 0 : documentOffset(activeIndex, 0);
+        }
+
+        void paintRun(android.text.Spannable text, int start, int end, TypingStyles.Run run) {
+            if (start >= end) return;
+            if (run.size() != 0) {
+                int pixels = Math.round(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
+                        run.size(), getResources().getDisplayMetrics()));
+                text.setSpan(new android.text.style.AbsoluteSizeSpan(pixels), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (run.color() != 0) text.setSpan(new android.text.style.ForegroundColorSpan(run.color()), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+
+        void paintEditor() {
+            Editable text = editor.getText();
+            for (android.text.style.AbsoluteSizeSpan span : text.getSpans(0, text.length(), android.text.style.AbsoluteSizeSpan.class))
+                text.removeSpan(span);
+            for (android.text.style.ForegroundColorSpan span : text.getSpans(0, text.length(), android.text.style.ForegroundColorSpan.class))
+                text.removeSpan(span);
+            if (styles.runs.isEmpty()) return;
+            int base = editorBase();
+            for (TypingStyles.Run run : styles.runs)
+                paintRun(text, Math.max(0, run.start() - base), Math.min(text.length(), run.end() - base), run);
+        }
+
+        void addStyleChoice(LinearLayout toolbar, String key, String[] labels, int[] values) {
+            boolean size = key.equals("Text size");
+            ImageButton action = iconButton(size ? R.drawable.ic_text_size : R.drawable.ic_text_color, key);
+            toolbar.addView(action, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            styleChoice(action, false);
+            action.setOnClickListener(v -> {
+                if (action.isSelected()) {
+                    if (size) typingSize = 0;
+                    else typingColor = 0;
+                    styleChoice(action, false);
+                    return;
+                }
+                android.widget.PopupMenu menu = new android.widget.PopupMenu(MainActivity.this, action);
+                for (int i = 0; i < labels.length; i++) {
+                    int value = values[i];
+                    menu.getMenu().add(labels[i]).setOnMenuItemClickListener(item -> {
+                        if (size) typingSize = value;
+                        else typingColor = value;
+                        styleChoice(action, true);
+                        return true;
+                    });
+                }
+                menu.show();
+            });
+        }
+
         String source() { return buffer.source(); }
 
         boolean handleBack() {
@@ -793,6 +909,7 @@ public final class MainActivity extends Activity {
             float downY;
 
             LineRow() {
+                applyStyle(preview);
                 preview.setMinHeight(dp(32));
                 preview.setGravity(Gravity.TOP | Gravity.START);
                 preview.setTextIsSelectable(false);
@@ -826,6 +943,14 @@ public final class MainActivity extends Activity {
             if (documentMode) return;
             int index = rows.indexOf(row);
             if (index < 0) return;
+            String raw = buffer.line(index);
+            if (row.downX <= row.preview.getPaint().measureText("☑  ") && (raw.startsWith("- [ ] ") || raw.startsWith("- [x] ") || raw.startsWith("- [X] "))) {
+                buffer.editLine(index, "- [" + (raw.charAt(3) == ' ' ? "x" : " ") + "] " + raw.substring(6));
+                buffer.renderFrom(index);
+                applyRenderedFrom(index);
+                changed.run();
+                return;
+            }
             int previewOffset = offsetInPreview(row.preview, row.downX, row.downY);
             int cursor = LineText.previewOffsetToRaw(buffer.line(index),
                     buffer.preview(index).toString(), previewOffset);
@@ -875,14 +1000,41 @@ public final class MainActivity extends Activity {
         }
 
         int documentOffset(int line, int column) {
-            return LineText.offsetOf(LineText.split(buffer.source()), line, column);
+            int offset = column;
+            for (int i = 0; i < line; i++) offset += buffer.line(i).length() + 1;
+            return offset;
         }
 
         void applyRenderedFrom(int first) {
             int start = Math.max(0, first);
             for (int i = start; i < rows.size() && i < buffer.lineCount(); i++) {
-                if (buffer.changed(i)) rows.get(i).preview.setText(buffer.preview(i));
+                if (buffer.changed(i) || (i >= firstStyledLine && i <= lastStyledLine)) {
+                    String raw = buffer.line(i);
+                    boolean task = raw.startsWith("- [ ] ") || raw.startsWith("- [x] ") || raw.startsWith("- [X] ");
+                    TextView preview = rows.get(i).preview;
+                    CharSequence shown = task ? (raw.charAt(3) == ' ' ? "☐  " : "☑  ") + raw.substring(6) : buffer.preview(i);
+                    if (styles.runs.isEmpty()) preview.setText(shown);
+                    else {
+                        android.text.SpannableString styled = new android.text.SpannableString(shown);
+                        int base = documentOffset(i, 0);
+                        int rawPos = task ? 6 : 0;
+                        for (int j = task ? 3 : 0; j < styled.length(); j++) {
+                            int match = raw.indexOf(styled.charAt(j), rawPos);
+                            if (match < 0) continue;
+                            int end = j + 1;
+                            while (end < styled.length() && match + end - j < raw.length()
+                                    && styled.charAt(end) == raw.charAt(match + end - j)) end++;
+                            for (TypingStyles.Run run : styles.runs)
+                                paintRun(styled, Math.max(j, j + run.start() - base - match),
+                                        Math.min(end, j + run.end() - base - match), run);
+                            rawPos = match + end - j;
+                            j = end - 1;
+                        }
+                        preview.setText(styled);
+                    }
+                }
             }
+            firstStyledLine = lastStyledLine = -1;
         }
 
         void updateHints() {
@@ -904,6 +1056,18 @@ public final class MainActivity extends Activity {
         }
 
         void moveRow(int from, int to) {
+            if (!styles.runs.isEmpty()) {
+                List<TypingStyles.Run> original = styles.runs;
+                styles.runs = new java.util.ArrayList<>();
+                int offset = 0;
+                for (int i = 0; i < buffer.lineCount(); i++) {
+                    int old = i == to ? from : i >= from && i < to ? i + 1 : i > to && i <= from ? i - 1 : i;
+                    int start = documentOffset(old, 0);
+                    int length = buffer.line(old).length();
+                    styles.copySlice(original, start, start + length, offset - start);
+                    offset += length + 1;
+                }
+            }
             int first = buffer.moveLine(from, to);
             LineRow row = rows.remove(from);
             rows.add(to, row);
@@ -920,10 +1084,16 @@ public final class MainActivity extends Activity {
             String text = editor.getText().toString();
             if (documentMode) {
                 NoteBuffer.Diff diff = buffer.syncDocument(text);
-                if (diff == null) return;
+                if (diff == null) {
+                    if (firstStyledLine >= 0) {
+                        applyRenderedFrom(firstStyledLine);
+                        changed.run();
+                    }
+                    return;
+                }
                 syncRows(diff);
                 buffer.renderFrom(diff.prefix);
-                applyRenderedFrom(diff.prefix);
+                applyRenderedFrom(firstStyledLine < 0 ? diff.prefix : Math.min(diff.prefix, firstStyledLine));
                 updateHints();
                 changed.run();
                 return;
@@ -999,6 +1169,7 @@ public final class MainActivity extends Activity {
             int oldIndex = activeIndex;
             int previousLength = buffer.line(oldIndex - 1).length();
             detachEditorFrame();
+            styles.replace(documentOffset(oldIndex, 0) - 1, 1, 0, 0, 0);
             removeRow(oldIndex);
             int newIndex = buffer.mergeWithPrevious(oldIndex);
             activeIndex = newIndex;
@@ -1025,6 +1196,7 @@ public final class MainActivity extends Activity {
             int end = editor.getSelectionEnd();
             if (start != length || end != length) return false;
             int oldLength = buffer.line(activeIndex).length();
+            styles.replace(documentOffset(activeIndex, oldLength), 1, 0, 0, 0);
             removeRow(activeIndex + 1);
             int index = buffer.mergeWithNext(activeIndex);
             buffer.renderFrom(index);
@@ -1052,6 +1224,7 @@ public final class MainActivity extends Activity {
             syncing = true;
             try {
                 editor.setText(text);
+                paintEditor();
                 int at = Math.max(0, Math.min(cursor, editor.length()));
                 editor.setSelection(at);
             } finally {
@@ -1076,6 +1249,7 @@ public final class MainActivity extends Activity {
             syncing = true;
             try {
                 editor.setText(source);
+                paintEditor();
                 if (end > start) editor.setSelection(start, end);
                 else editor.setSelection(at);
             } finally {
@@ -1420,10 +1594,13 @@ public final class MainActivity extends Activity {
         TextView title = label("Notes that remember with you", 24);
         content.addView(title);
         content.addView(label("Write your notes and turn a date into a reminder in a few steps.", 15));
+        if (tutorialStep == 0) {
         content.addView(sectionHeading("1  Add a date"));
         content.addView(label("In a note, choose Date on the toolbar, then select a date and time and write a description.", 15));
+        } else if (tutorialStep == 1) {
         content.addView(sectionHeading("2  Choose how to be reminded"));
         content.addView(label("Open the note options and choose Date reminders. Set each date to a notification or an alarm with an alarm sound.", 15));
+        } else {
         content.addView(sectionHeading("3  Allow reminders"));
         content.addView(label("Notifications let reminders appear. Precise alarm access helps them arrive close to the chosen time. You can change both later in Settings.", 15));
         Button notifications = button("Notification settings");
@@ -1435,14 +1612,24 @@ public final class MainActivity extends Activity {
             content.addView(precise, spaced());
         }
         content.addView(label("Reminders are restored after a device restart. Files you choose stay under your control; no file access permission is needed.", 14));
-        Button done = button("Get started");
-        done.setOnClickListener(v -> finishOnboarding());
+        }
+        if (tutorialStep > 0) {
+            Button back = button("Previous");
+            back.setOnClickListener(v -> { tutorialStep--; showOnboarding(); });
+            content.addView(back, spaced());
+        }
+        Button done = button(tutorialStep == 2 ? "Get started" : "Next");
+        done.setOnClickListener(v -> {
+            if (tutorialStep == 2) finishOnboarding();
+            else { tutorialStep++; showOnboarding(); }
+        });
         content.addView(done, spaced());
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
     }
 
     private void finishOnboarding() {
+        tutorialStep = 0;
         inOnboarding = false;
         getPreferences(0).edit().putBoolean("onboarding_complete", true).apply();
         showList();
@@ -1655,6 +1842,83 @@ public final class MainActivity extends Activity {
         button.setContentDescription(description);
         button.setTooltipText(description);
         return button;
+    }
+
+    private void installPencil(LinearLayout page, View strip, LinearLayout toolbar, LineDocument document, InkPad pad) {
+        ImageButton pencil = iconButton(R.drawable.ic_pencil, "Drawing");
+        toolbar.addView(pencil, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        styleChoice(pencil, false);
+        ImageButton eraser = iconButton(R.drawable.ic_eraser, "Eraser");
+        toolbar.addView(eraser, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        styleChoice(eraser, false);
+        LinearLayout panel = row();
+        panel.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+
+        panel.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-1, dp(48));
+        placement.bottomMargin = dp(12);
+        page.addView(panel, page.indexOfChild(strip), placement);
+        int[] colors = {INK, OLIVE, 0xff347cc2, 0xffcb4747};
+        String[] names = {"Ink", "Olive", "Blue", "Red"};
+        int[] icons = {R.drawable.ic_brush_thin, R.drawable.ic_brush_medium, R.drawable.ic_brush_thick};
+        String[] thickness = {"Thin", "Medium", "Thick"};
+        int selectedWidth = getPreferences(0).getInt("penWidth", 0);
+        int selectedColor = getPreferences(0).getInt("penColor", 0);
+        pad.width = 1 + 2 * selectedWidth;
+        pad.color = colors[selectedColor];
+        for (int i = 0; i < icons.length + colors.length; i++) {
+            boolean brush = i < icons.length;
+            int index = brush ? i : i - icons.length;
+            ImageButton option = iconButton(brush ? icons[index] : R.drawable.ic_color_dot,
+                    brush ? thickness[index] : names[index]);
+            option.setPadding(0, 0, 0, 0);
+            if (!brush) option.setColorFilter(colors[index]);
+            panel.addView(option, new LinearLayout.LayoutParams(0, -1, 1));
+            paletteChoice(option, index == (brush ? selectedWidth : selectedColor));
+            option.setOnClickListener(v -> {
+                if (brush && pad.erasing) pad.eraserWidth = 8 << index;
+                else if (brush) pad.width = 1 + 2 * index;
+                else pad.color = colors[index];
+                getPreferences(0).edit().putInt(brush ? (pad.erasing ? "eraserWidth" : "penWidth") : "penColor", index).apply();
+                for (int j = brush ? 0 : icons.length; j < (brush ? icons.length : panel.getChildCount()); j++)
+                    paletteChoice(panel.getChildAt(j), panel.getChildAt(j) == option);
+            });
+        }
+        panel.setVisibility(View.GONE);
+        View.OnClickListener toggle = v -> {
+            boolean erase = v == eraser;
+            pad.drawing = !pad.drawing || pad.erasing != erase;
+            pad.erasing = erase;
+            int width = getPreferences(0).getInt(erase ? "eraserWidth" : "penWidth", erase ? 1 : 0);
+            if (erase) pad.eraserWidth = 8 << width;
+            for (int i = 0; i < panel.getChildCount(); i++) {
+                View option = panel.getChildAt(i);
+                if (i < icons.length) paletteChoice(option, i == width);
+                else option.setVisibility(erase ? View.GONE : View.VISIBLE);
+            }
+            if (pad.drawing) {
+                document.finishEditing();
+                page.requestFocus();
+                getSystemService(android.view.inputmethod.InputMethodManager.class)
+                        .hideSoftInputFromWindow(page.getWindowToken(), 0);
+            }
+            panel.setVisibility(pad.drawing ? View.VISIBLE : View.GONE);
+            styleChoice(pencil, pad.drawing && !erase);
+            styleChoice(eraser, pad.drawing && erase);
+        };
+        pencil.setOnClickListener(toggle);
+        eraser.setOnClickListener(toggle);
+    }
+
+    private void paletteChoice(View option, boolean selected) {
+        option.setSelected(selected);
+        option.setBackground(touch(selected ? (OLIVE & 0x00ffffff) | 0x44000000 : 0, 8));
+    }
+
+    private void styleChoice(ImageButton option, boolean selected) {
+        option.setSelected(selected);
+        option.setColorFilter(selected ? PAPER : INK);
+        option.setBackground(touch(selected ? OLIVE : TRACK, 8));
     }
 
     private void addFormatAction(LinearLayout toolbar, LineDocument document, int icon,

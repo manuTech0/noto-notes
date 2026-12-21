@@ -13,7 +13,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public final class NotesDatabase extends SQLiteOpenHelper {
     private static final String NAME = "noto_notes.sqlite";
-    private static final int VERSION = 6;
+    private static final int VERSION = 8;
 
     public NotesDatabase(Context context) {
         super(context, NAME, null, VERSION);
@@ -21,7 +21,7 @@ public final class NotesDatabase extends SQLiteOpenHelper {
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, " +
+        db.execSQL("CREATE TABLE notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, styles TEXT NOT NULL DEFAULT '', " +
                 "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, is_archived INTEGER NOT NULL DEFAULT 0, " +
                 "is_trashed INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER)");
         db.execSQL("CREATE INDEX notes_updated_idx ON notes(updated_at DESC)");
@@ -29,6 +29,12 @@ public final class NotesDatabase extends SQLiteOpenHelper {
                 "description TEXT NOT NULL, scheduled_at INTEGER NOT NULL, reminder_type TEXT NOT NULL, " +
                 "enabled INTEGER NOT NULL DEFAULT 1, triggered INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
         createReminderOptions(db);
+        createDrawingTable(db);
+    }
+
+    private static void createDrawingTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE drawing_strokes (id INTEGER PRIMARY KEY, note_id TEXT NOT NULL, points BLOB NOT NULL)");
+        db.execSQL("CREATE INDEX drawing_note_idx ON drawing_strokes(note_id, id)");
     }
 
     private static void createReminderOptions(SQLiteDatabase db) {
@@ -48,6 +54,8 @@ public final class NotesDatabase extends SQLiteOpenHelper {
         if (oldVersion < 4) createReminderOptions(db);
         else if (oldVersion < 5) db.execSQL("ALTER TABLE reminder_options ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1");
         if (oldVersion < 6) deduplicateTitles(db);
+        if (oldVersion < 7) createDrawingTable(db);
+        if (oldVersion < 8) db.execSQL("ALTER TABLE notes ADD COLUMN styles TEXT NOT NULL DEFAULT ''");
     }
 
     private static void deduplicateTitles(SQLiteDatabase db) {

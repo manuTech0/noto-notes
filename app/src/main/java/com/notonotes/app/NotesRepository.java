@@ -218,10 +218,27 @@ public final class NotesRepository {
         }
     }
 
+    public void addStroke(String noteId, byte[] points) {
+        ContentValues values = new ContentValues();
+        values.put("note_id", noteId);
+        values.put("points", points);
+        database.getWritableDatabase().insertOrThrow("drawing_strokes", null, values);
+    }
+
+    public List<byte[]> strokes(String noteId) {
+        List<byte[]> strokes = new ArrayList<>();
+        try (Cursor cursor = database.getReadableDatabase().query("drawing_strokes", new String[]{"points"},
+                "note_id=?", new String[]{noteId}, null, null, "id")) {
+            while (cursor.moveToNext()) strokes.add(cursor.getBlob(0));
+        }
+        return strokes;
+    }
+
     public void deletePermanently(String id) {
         synchronized (ReminderScheduler.class) {
             SQLiteDatabase db = database.getWritableDatabase();
             db.delete("scheduler_entries", "note_id=?", new String[]{id});
+            db.delete("drawing_strokes", "note_id=?", new String[]{id});
             db.delete("notes", "id=?", new String[]{id});
             db.delete("reminder_options", "note_id=?", new String[]{id});
             ReminderScheduler.schedule(context, db);
@@ -233,6 +250,7 @@ public final class NotesRepository {
             SQLiteDatabase db = database.getWritableDatabase();
             db.execSQL("DELETE FROM scheduler_entries WHERE note_id IN (SELECT id FROM notes WHERE is_trashed=1)");
             db.execSQL("DELETE FROM reminder_options WHERE note_id IN (SELECT id FROM notes WHERE is_trashed=1)");
+            db.execSQL("DELETE FROM drawing_strokes WHERE note_id IN (SELECT id FROM notes WHERE is_trashed=1)");
             db.delete("notes", "is_trashed=1", null);
             ReminderScheduler.schedule(context, db);
         }
@@ -243,6 +261,7 @@ public final class NotesRepository {
         values.put("id", note.id);
         values.put("title", note.title);
         values.put("body", note.body);
+        values.put("styles", note.styles);
         values.put("created_at", note.createdAt);
         values.put("updated_at", note.updatedAt);
         values.put("is_archived", note.archived ? 1 : 0);
@@ -257,6 +276,7 @@ public final class NotesRepository {
                 cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
                 cursor.getLong(cursor.getColumnIndexOrThrow("updated_at")),
                 cursor.getInt(cursor.getColumnIndexOrThrow("is_archived")) != 0,
-                cursor.getInt(cursor.getColumnIndexOrThrow("is_trashed")) != 0);
+                cursor.getInt(cursor.getColumnIndexOrThrow("is_trashed")) != 0,
+                cursor.getString(cursor.getColumnIndexOrThrow("styles")));
     }
 }

@@ -1,0 +1,10 @@
+plugins { id 'application' }
+
+application { mainClass = 'com.notonotes.desktop.DesktopNotes' }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+sourceSets.main.java {
+    srcDir '../app/src/main/java'
+    include 'com/notonotes/desktop/**', 'com/notonotes/app/TemplateEngine.java'
+    include 'com/notonotes/app/Note.java', 'com/notonotes/app/NotesZip.java', 'com/notonotes/app/NoteNames.java'
+}
+jar { manifest { attributes 'Main-Class': application.mainClass.get() } }
